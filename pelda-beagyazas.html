@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EK-modul beágyazási példa</title>
+<link rel="stylesheet" href="ek-editor.css">
+<style>
+  /* Ez a hosztoldal stílusa – a szerkesztő nem veszi át, mert minden
+     saját szabálya az .ek-app gyökér alá esik. */
+  body {
+    margin: 0; background: #0b1219; color: #cfe0ee;
+    font: 15px/1.6 "Segoe UI", system-ui, sans-serif;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p  { color: #8fa5ba; margin: 0 0 18px; }
+  /* A szerkesztőnek magasság kell – ez a legfontosabb beágyazási szabály. */
+  #szerkeszto { height: min(680px, 80vh); border: 1px solid #243444; border-radius: 10px; overflow: hidden; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>EK-modell szerkesztő – beágyazási példa</h1>
+  <p>Ez az oldal egy sima HTML, ami alá a modul két fájlja került. A modell a
+     böngésző <code>localStorage</code>-ában marad meg.</p>
+
+  <div id="szerkeszto" data-ek-editor></div>
+</div>
+
+<script src="ek-editor.js" defer></script>
+<script>
+  // Az API a data-ek-editor elem __ekEditor tulajdonságán érhető el.
+  window.addEventListener("load", function () {
+    var ed = document.querySelector("[data-ek-editor]").__ekEditor;
+    if (!ed) return;
+
+    // Példa: saját esemény a hosztoldal felé
+    var eredeti = ed.touch.bind(ed);
+    ed.touch = function () {
+      eredeti();
+      window.dispatchEvent(new CustomEvent("ek:change", { detail: ed.serialize() }));
+    };
+  });
+</script>
+</body>
+</html>

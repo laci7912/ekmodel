@@ -1,0 +1,91 @@
+{
+  "version": 4,
+  "theme": "light",
+  "nextId": 60,
+  "entities": [
+    {
+      "id": "n1",
+      "name": "Számla",
+      "x": 900,
+      "y": 460,
+      "weak": false,
+      "attrs": [
+        { "id": "n11", "name": "számlaszám", "key": true, "kind": "simple" },
+        { "id": "n12", "name": "kelt", "key": false, "kind": "simple" }
+      ]
+    },
+    {
+      "id": "n2",
+      "name": "Tétel",
+      "x": 300,
+      "y": 790,
+      "weak": true,
+      "attrs": [
+        { "id": "n21", "name": "sorszám", "key": true, "kind": "simple" },
+        { "id": "n22", "name": "mennyiség", "key": false, "kind": "simple" },
+        { "id": "n23", "name": "ár", "key": false, "kind": "derived" }
+      ]
+    },
+    {
+      "id": "n3",
+      "name": "Termék",
+      "x": 420,
+      "y": 260,
+      "weak": false,
+      "attrs": [
+        { "id": "n31", "name": "cikkszám", "key": true, "kind": "simple" },
+        { "id": "n32", "name": "megnevezés", "key": false, "kind": "simple" },
+        { "id": "n33", "name": "beszállítók", "key": false, "kind": "multi" }
+      ]
+    },
+    {
+      "id": "n4",
+      "name": "Vevő",
+      "x": 740,
+      "y": 890,
+      "weak": false,
+      "attrs": [
+        { "id": "n41", "name": "adószám", "key": true, "kind": "simple" },
+        { "id": "n42", "name": "név", "key": false, "kind": "simple" }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "n5",
+      "a": "n1",
+      "b": "n2",
+      "aCard": "1",
+      "bCard": "N",
+      "name": "tartalmaz",
+      "aPart": "partial",
+      "bPart": "total",
+      "identifying": true
+    },
+    {
+      "id": "n6",
+      "a": "n3",
+      "b": "n2",
+      "aCard": "1",
+      "bCard": "N",
+      "name": "szerepel",
+      "aPart": "partial",
+      "bPart": "total",
+      "identifying": false
+    },
+    {
+      "id": "n7",
+      "a": "n4",
+      "b": "n1",
+      "c": "n3",
+      "aCard": "1",
+      "bCard": "N",
+      "cCard": "M",
+      "name": "értékesít",
+      "aPart": "partial",
+      "bPart": "partial",
+      "cPart": "partial",
+      "identifying": false
+    }
+  ]
+}

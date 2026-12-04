@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EK jelölések – gyűjtemény</title>
+<style>
+  body { margin: 0; background: #eef2f7; color: #16202b;
+         font: 14px/1.6 "Segoe UI", system-ui, sans-serif; }
+  .wrap { max-width: 1020px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.lead { color: #58708a; margin: 0 0 24px; }
+  svg.sheet { width: 100%; height: auto; display: block;
+              background: #ffffff; border: 1px solid #d3dce7; border-radius: 10px; }
+
+  .ent   { fill: #ffffff; stroke: #2f5d7f; stroke-width: 2; }
+  .entT  { fill: #16202b; font: 600 13px "Segoe UI", sans-serif;
+           text-anchor: middle; dominant-baseline: middle; }
+  .attr  { fill: #ffffff; stroke: #4a7396; stroke-width: 1.6; }
+  .attrT { fill: #1d2b38; font: 11.5px "Segoe UI", sans-serif;
+           text-anchor: middle; dominant-baseline: middle; }
+  .keyE  { stroke: #a35c00; stroke-width: 2.2; }
+  .keyT  { fill: #a35c00; text-decoration: underline; }
+  .line  { stroke: #4a7396; stroke-width: 2; fill: none; }
+  .dia   { fill: #ffffff; stroke: #2f5d7f; stroke-width: 2; }
+  .card  { fill: #16202b; font: 600 12px "Segoe UI", sans-serif;
+           text-anchor: middle; dominant-baseline: middle;
+           paint-order: stroke; stroke: #ffffff; stroke-width: 5px; }
+  .relT  { fill: #58708a; font: 11px "Segoe UI", sans-serif;
+           text-anchor: middle; dominant-baseline: middle; }
+  .cap   { fill: #0b74b8; font: 600 12px "Segoe UI", sans-serif;
+           dominant-baseline: middle; }
+  .desc  { fill: #58708a; font: 11.5px "Segoe UI", sans-serif;
+           dominant-baseline: middle; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>EK-modell jelölések</h1>
+  <p class="lead">Statikus, világos lap – nem kell hozzá JavaScript, nyomtatásra és
+     feladatlapba illesztésre készült. Ugyanezek az elemek a szerkesztőben is
+     elérhetők, ahol az elem fölé vive az egeret magyarázat jelenik meg.
+     Az attribútumok a szerkesztőben a téglalap körül, több oldalon helyezkednek el.</p>
+
+  <svg class="sheet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 915">
+    <!-- sor 1: egyed -->
+    <rect class="ent" x="40" y="30" width="120" height="50" rx="3"/>
+    <text class="entT" x="100" y="56">Egyed</text>
+    <text class="cap" x="180" y="46">Egyed</text>
+    <text class="desc" x="180" y="64">önállóan nyilvántartott dolog – téglalap</text>
+
+    <!-- sor 2: gyenge egyed -->
+    <rect class="ent" x="35" y="105" width="130" height="60" rx="3"/>
+    <rect class="ent" x="40" y="110" width="120" height="50" rx="2"/>
+    <text class="entT" x="100" y="136">Gyenge egyed</text>
+    <text class="cap" x="180" y="126">Gyenge egyed</text>
+    <text class="desc" x="180" y="144">más egyedtől függő egyed – dupla téglalap</text>
+
+    <!-- sor 3: egyszerű attribútum -->
+    <ellipse class="attr" cx="100" cy="215" rx="55" ry="18"/>
+    <text class="attrT" x="100" y="215">név</text>
+    <text class="cap" x="180" y="206">Egyszerű attribútum</text>
+    <text class="desc" x="180" y="224">egy egyed tulajdonsága – ellipszis</text>
+
+    <!-- sor 4: többértékű -->
+    <ellipse class="attr" cx="100" cy="275" rx="60" ry="21"/>
+    <ellipse class="attr" cx="100" cy="275" rx="53" ry="15"/>
+    <text class="attrT" x="100" y="275">telefon</text>
+    <text class="cap" x="180" y="266">Többértékű attribútum</text>
+    <text class="desc" x="180" y="284">egy egyedhez több érték tartozhat – dupla ellipszis</text>
+
+    <!-- sor 5: származtatott -->
+    <ellipse class="attr" cx="100" cy="340" rx="60" ry="18" stroke-dasharray="5 4"/>
+    <text class="attrT" x="100" y="340">életkor</text>
+    <text class="cap" x="180" y="331">Származtatott attribútum</text>
+    <text class="desc" x="180" y="349">más adatokból kiszámítható – szaggatott ellipszis</text>
+
+    <!-- sor 6: kulcs -->
+    <ellipse class="attr keyE" cx="100" cy="400" rx="55" ry="18"/>
+    <text class="attrT keyT" x="100" y="400">neptun</text>
+    <text class="cap" x="180" y="391">Kulcsattribútum</text>
+    <text class="desc" x="180" y="409">egyedpéldány azonosítására szolgál – aláhúzott</text>
+
+    <!-- sor 7: kapcsolat -->
+    <polygon class="dia" points="100,445 138,483 100,521 62,483"/>
+    <text class="relT" x="100" y="483">felvesz</text>
+    <text class="cap" x="180" y="474">Kapcsolat</text>
+    <text class="desc" x="180" y="492">egyedek közötti kapcsolat – rombusz</text>
+
+    <!-- sor 8: azonosító kapcsolat -->
+    <polygon class="dia" points="100,540 145,585 100,630 55,585"/>
+    <polygon class="dia" points="100,552 133,585 100,618 67,585" fill="none"/>
+    <text class="relT" x="100" y="585">tartalmaz</text>
+    <text class="cap" x="180" y="576">Azonosító kapcsolat</text>
+    <text class="desc" x="180" y="594">gyenge egyed azonosításában részt vevő kapcsolat – dupla rombusz</text>
+
+    <!-- sor 9: háromágú kapcsolat -->
+    <rect class="ent" x="100" y="690" width="80" height="40" rx="3"/>
+    <text class="entT" x="140" y="710">A</text>
+    <rect class="ent" x="15" y="850" width="80" height="40" rx="3"/>
+    <text class="entT" x="55" y="870">B</text>
+    <rect class="ent" x="185" y="850" width="80" height="40" rx="3"/>
+    <text class="entT" x="225" y="870">C</text>
+    <line class="line" x1="140" y1="730" x2="140" y2="754"/>
+    <line class="line" x1="55" y1="850" x2="114" y2="780"/>
+    <line class="line" x1="225" y1="850" x2="166" y2="780"/>
+    <polygon class="dia" points="140,754 166,780 140,806 114,780"/>
+    <text class="card" x="152" y="744">1</text>
+    <text class="card" x="72" y="805">N</text>
+    <text class="card" x="208" y="805">M</text>
+    <text class="cap" x="300" y="762">Háromágú kapcsolat</text>
+    <text class="desc" x="300" y="780">egy kapcsolat három egyedet köt össze (pl. 1:N:M)</text>
+    <text class="desc" x="300" y="798">a gyémántból három vonal indul, áganként saját számossággal</text>
+    <text class="desc" x="300" y="816">a vonalak mindig a rombusz csúcsához csatlakoznak</text>
+
+    <!-- jobb oldali oszlop: vonal-típusok -->
+    <text class="cap" x="600" y="46">Részleges részvétel</text>
+    <line class="line" x1="600" y1="72" x2="720" y2="72"/>
+    <text class="desc" x="736" y="72">a részvétel nem kötelező – egy vonal</text>
+
+    <text class="cap" x="600" y="116">Teljes részvétel</text>
+    <line class="line" x1="600" y1="138" x2="720" y2="138"/>
+    <line class="line" x1="600" y1="146" x2="720" y2="146"/>
+    <text class="desc" x="736" y="142">minden példánynak részt kell vennie – dupla vonal</text>
+
+    <text class="cap" x="600" y="196">Számosság</text>
+    <line class="line" x1="600" y1="222" x2="720" y2="222"/>
+    <text class="card" x="640" y="208">1</text>
+    <text class="card" x="680" y="208">N</text>
+    <text class="desc" x="736" y="222">hány példány kapcsolódhat – kattintással váltható</text>
+
+    <text class="cap" x="600" y="278">Nyíl a vonal végén</text>
+    <line class="line" x1="600" y1="304" x2="712" y2="304"/>
+    <polygon points="720,304 703,297 703,311" fill="#0b74b8"/>
+    <text class="desc" x="736" y="304">a kapcsolat iránya; N:M esetén nincs</text>
+  </svg>
+</div>
+</body>
+</html>
