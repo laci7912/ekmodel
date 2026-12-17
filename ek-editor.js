@@ -113,7 +113,7 @@
     '      <kbd>dupla katt</kbd> vászon – új entitás<br>',
     '      <kbd>dupla katt</kbd> elemre – átnevezés<br>',
     '      <kbd>katt</kbd> az 1 / N / M címkére – váltás<br>',
-    '      <kbd>húzás</kbd> zöld pontról – kapcsolat (nyíl a vonal végén)<br>',
+    '      <kbd>húzás</kbd> zöld pontról – kapcsolat<br>',
     '      <kbd>kapcsolat</kbd> kijelölése – 3. egyed hozzáadása<br>',
     '      <kbd>Delete</kbd> – törlés<br>',
     '      <kbd>szóköz</kbd>+húzás / <kbd>jobb gomb</kbd> – görgetés<br>',
@@ -525,7 +525,7 @@
     for (i = 0; i < spokes.length; i++) {
       var sp = spokes[i];
       if (sp.end.part !== "total") continue;
-      var back = (this.hasArrow(e) && !nary && i === 1) ? 17 : 0;
+      var back = this.arrowAt(e, i) ? 17 : 0;
       var eB = { x: sp.to.x - sp.ux * back, y: sp.to.y - sp.uy * back };
       var sx = -sp.uy * 6.5, sy = sp.ux * 6.5;
       // a dupla vonal pontosan a gyémánt határától indul
@@ -557,17 +557,12 @@
       }, g);
     }
 
-    // nyíl a vonal végén, a második entitásnál (N:M és háromágú esetén nincs)
-    if (this.hasArrow(e)) {
-      var last = spokes[1], tip = last.to;
-      var bx = tip.x - last.ux * 17, by = tip.y - last.uy * 17;
-      var px = -last.uy * 7, py = last.ux * 7;
-      mk("polygon", {
-        class: "arrow-head",
-        points: tip.x + "," + tip.y + " " +
-                (bx + px) + "," + (by + py) + " " +
-                (bx - px) + "," + (by - py)
-      }, g);
+    // nyilak: a második entitásnál (egyirányú), vagy mindkét entitásnál.
+    // Automatikus nyíl nincs – a felhasználó állítja az oldalsávon.
+    if (!nary) {
+      var amode = this.arrowMode(e);
+      if (amode === "to" || amode === "both") this.drawArrow(g, spokes[1]);
+      if (amode === "both") this.drawArrow(g, spokes[0]);
     }
 
     // kapcsolat neve: a gyémánt mellé, szabad helyre
@@ -851,13 +846,42 @@
     return !!e.c;
   };
 
-  // N:M (mindkét oldal sok) esetén nincs nyíl; e.arrow felülírhatja: true / false.
-  // Háromágú kapcsolatnál nincs kitüntetett irány, ezért alapból nincs nyíl.
-  EKEditor.prototype.hasArrow = function (e) {
-    if (e.arrow === true) return true;
-    if (e.arrow === false) return false;
+  // Nyíl beállítása: "none" | "to" (a második entitás felé) | "both" (mindkét
+  // irányba). Automatikus nyíl nincs – a számosságtól függetlenül a felhasználó
+  // állítja. Régi fájlokból érkező logikai érték (true = a második felé) is működik.
+  // Háromágú kapcsolatnál nincs kitüntetett irány, ezért ott mindig "none".
+  EKEditor.prototype.arrowMode = function (e) {
+    if (!e || this.isNary(e)) return "none";
+    var a = e.arrow;
+    if (a === "both") return "both";
+    if (a === true || a === "to" || a === "yes" || a === "one") return "to";
+    return "none";
+  };
+
+  // van-e nyíl az i-edik ág entitás felőli végén
+  EKEditor.prototype.arrowAt = function (e, i) {
     if (this.isNary(e)) return false;
-    return !(this.isMany(e.aCard || "1") && this.isMany(e.bCard || "N"));
+    var m = this.arrowMode(e);
+    if (m === "both") return i === 0 || i === 1;
+    if (m === "to") return i === 1;
+    return false;
+  };
+
+  EKEditor.prototype.hasArrow = function (e) {
+    return this.arrowMode(e) !== "none";
+  };
+
+  // nyílhegy a megadott ág entitás felőli végére (a vonal irányában)
+  EKEditor.prototype.drawArrow = function (g, sp) {
+    var tip = sp.to;
+    var bx = tip.x - sp.ux * 17, by = tip.y - sp.uy * 17;
+    var px = -sp.uy * 7, py = sp.ux * 7;
+    return mk("polygon", {
+      class: "arrow-head",
+      points: tip.x + "," + tip.y + " " +
+              (bx + px) + "," + (by + py) + " " +
+              (bx - px) + "," + (by - py)
+    }, g);
   };
 
   EKEditor.prototype.drawCard = function (g, e, end, p, ang) {
@@ -1087,7 +1111,8 @@
         s.edges.push({
           id: this.uid(), a: d.a.id, b: target.id,
           aCard: "1", bCard: "N", name: "",
-          aPart: "partial", bPart: "partial"
+          aPart: "partial", bPart: "partial",
+          arrow: "none"
         });
         this.setMode("select");
       }
@@ -1248,6 +1273,7 @@
     e.c = entId;
     e.cCard = e.cCard || "M";
     e.cPart = e.cPart === "total" ? "total" : "partial";
+    e.arrow = "none";   // háromágú kapcsolatnál nincs nyíl
     this.touch(); this.render(); this.renderProps();
   };
 
@@ -2064,7 +2090,6 @@
       ed.aPart = ed.aPart === "total" ? "total" : "partial";
       ed.bPart = ed.bPart === "total" ? "total" : "partial";
       ed.identifying = !!ed.identifying;
-      if (ed.arrow !== true && ed.arrow !== false) delete ed.arrow;
       // háromágú kapcsolat: a harmadik ág csak érvényes entitásra mutathat
       if (ed.c && (!this.ent(ed.c) || ed.c === ed.a || ed.c === ed.b)) delete ed.c;
       if (ed.c) {
@@ -2073,6 +2098,9 @@
       } else {
         delete ed.cCard; delete ed.cPart;
       }
+      // nyíl: "none" | "to" | "both" – alapból nincs nyíl (nincs automatikus
+      // nyíl a számosságból); a régi true/false értékeket átalakítjuk
+      ed.arrow = this.arrowMode(ed);
     }
     // nextId biztosítása egyedi azonosítókhoz
     var max = 0;
@@ -2127,7 +2155,8 @@
     this.state.edges = [{
       id: this.uid(), a: a.id, b: b.id,
       aCard: "N", bCard: "M", name: "felvesz",
-      aPart: "partial", bPart: "total"
+      aPart: "partial", bPart: "total",
+      arrow: "none"
     }];
   };
 
@@ -2354,6 +2383,7 @@
       if (!ed) { this.select(null); return; }
       var ends = this.edgeEnds(ed);
       var nary = this.isNary(ed);
+      var amode = this.arrowMode(ed);
       var self = this, names = { a: "A", b: "B", c: "C" };
       var rows = "";
       ends.forEach(function (en) {
@@ -2400,16 +2430,17 @@
         (nary
           ? '<div class="hint" style="margin-bottom:6px">Háromágú kapcsolatnál nincs kitüntetett irány.</div>'
           : '<div class="dirends"><span>' + esc(this.ent(ed.a) ? this.ent(ed.a).name : "?") +
-            '</span><b>' + (this.hasArrow(ed) ? "→" : "—") + '</b><span>' +
+            '</span><b>' + (amode === "both" ? "↔" : amode === "to" ? "→" : "—") + '</b><span>' +
             esc(this.ent(ed.b) ? this.ent(ed.b).name : "?") + '</span></div>' +
             '<button data-act="swap">Irány megfordítása</button>') +
         '<table style="margin-top:8px">' +
         '<tr><td>Azonosító kapcsolat</td><td><input type="checkbox" data-f="ident"' + (ed.identifying ? " checked" : "") + '></td></tr>' +
-        '<tr><td>Nyíl a vonalon</td><td><select data-f="arrow">' +
-          '<option value="auto"' + (ed.arrow === true || ed.arrow === false ? "" : " selected") + '>Automatikus</option>' +
-          '<option value="yes"' + (ed.arrow === true ? " selected" : "") + '>Mindig</option>' +
-          '<option value="no"' + (ed.arrow === false ? " selected" : "") + '>Soha</option>' +
-        '</select></td></tr>' +
+        (nary ? '' :
+          '<tr><td>Nyilak a vonalon</td><td><select data-f="arrow">' +
+            '<option value="none"' + (amode === "none" ? " selected" : "") + '>Nincs nyíl</option>' +
+            '<option value="to"' + (amode === "to" ? " selected" : "") + '>Egyirányú (B felé)</option>' +
+            '<option value="both"' + (amode === "both" ? " selected" : "") + '>Mindkét irányba</option>' +
+          '</select></td></tr>') +
         '</table>' +
         '</div>' +
         (nary
@@ -2418,11 +2449,13 @@
           : '') +
         '<div class="file-row" style="margin-top:10px"><button data-act="del">Törlés</button></div>' +
         '<div class="hint" style="margin-top:8px">' +
-          (this.isNary(ed)
+          (nary
             ? "Háromágú kapcsolat: a gyémántból három vonal indul, áganként 1 / N / M számossággal."
-            : this.hasArrow(ed)
-              ? "A nyíl a csatlakozó vonal végén, a második entitásnál van."
-              : "N:M kapcsolat – ilyenkor nincs nyíl, a vonal kétvégű.") +
+            : amode === "both"
+              ? "A nyilak mindkét vonal végén, mindkét entitásnál vannak."
+              : amode === "to"
+                ? "A nyíl a csatlakozó vonal végén, a második (B) entitásnál van."
+                : "A kapcsolatvonal kétvégű, nyíl nélkül. A nyíl a fenti választóval állítható.") +
         '</div>';
 
       var ni = box.querySelector('[data-f="ename"]');
@@ -2459,10 +2492,10 @@
       box.querySelector('[data-f="ident"]').onchange = function (ev) {
         ed.identifying = ev.target.checked; this.touch(); this.render(); this.renderProps();
       }.bind(this);
-      box.querySelector('[data-f="arrow"]').onchange = function (ev) {
+      var arrowSel = box.querySelector('[data-f="arrow"]');
+      if (arrowSel) arrowSel.onchange = function (ev) {
         var v = ev.target.value;
-        ed.arrow = v === "yes" ? true : v === "no" ? false : undefined;
-        if (v === "auto") delete ed.arrow;
+        ed.arrow = v === "both" ? "both" : v === "to" ? "to" : "none";
         this.touch(); this.render(); this.renderProps();
       }.bind(this);
       var dt = box.querySelector('[data-act="drop-third"]');
