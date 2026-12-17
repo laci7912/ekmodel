@@ -46,14 +46,15 @@ nincs más teendő.
   *„+ 3. egyed”* választó (háromágú kapcsolat, pl. 1:N:M) → *„3. ág törlése”*
   gombbal visszaáll a kétágú
 - **téma**: a nap / hold gomb vált világos és sötét között; a választás megmarad
-- **Elrendezés** gomb → az egész ábrát arányosan rendezi: nincs elemátfedés
-  (doboz–doboz, gyémánt–gyémánt, gyémánt–doboz), és a kapcsolatvonalak sem
-  metszik egymást. A gomb egyben a képhez is illeszt, külön illesztés nem kell.
 - **SVG / PNG** gomb → világos hátterű kép a modellről (feladatlapba illeszthető)
 - **elem fölé vive az egeret** → magyarázat a jelölés jelentéséről
 - **húzás** → mozgatás; **jobb gomb / szóköz + húzás** → görgetés
 - **Ctrl + görgő** → nagyítás; **egérgörgő** → görgetés
-- **Delete** → törlés; **Ctrl+S** → mentés
+- **kijelölt elem törlése** → az oldalsáv *Törlés* gombja vagy a **Delete**
+  billentyű; **Ctrl+S** → mentés
+- A **főmenüben** nincs külön *Törlés* és *Elrendezés* gomb (a törlés az
+  oldalsávon és a Delete billentyűvel érhető el; az automatikus elrendezés
+  programozottan az `arrange()` metódussal hívható).
 
 ## Megjelenítés
 
@@ -103,7 +104,7 @@ nincs más teendő.
   entitásra, attribútumra, gyémántra vagy kapcsolatvonalra. Ha a látható
   vásznon nincs elég hely, a legközelebbi szabad pontra teszi, és kicsinyíti a
   nézetet (illeszti az ábrát), hogy az új entitás is látható legyen.
-- **Elrendezés gomb**: az ábra automatikus, arányos elrendezése. Több elrendezés-
+- **Automatikus elrendezés** (`arrange()` metódus): az ábra arányos rendezése. Több elrendezés-
   jelöltet (erő-alapú, körre helyezett, csillag) készít, mindegyiket átfedés-
   mentesíti, majd a legkevesebb vonalmetszésűt tartja meg. Utána pozíciócserékkel
   és kis elmozdításokkal tovább csökkenti a metszéseket. A mérőszám a tényleges

@@ -70,10 +70,8 @@
     '  <button data-act="add-entity" class="on">+ Entitás</button>',
     '  <button data-act="add-attr">+ Attribútum</button>',
     '  <button data-act="link">Kapcsolat</button>',
-    '  <button data-act="delete">Törlés</button>',
     '  </span>',
     '  <span class="btnrow">',
-    '  <button data-act="arrange" title="Az egész ábra arányos, átfedés- és metszésmentes elrendezése">Elrendezés</button>',
     '  <span class="zoomlbl" data-role="zoom">100%</span>',
     '  <button data-act="zoom-in" title="Nagyítás">+</button>',
     '  <button data-act="zoom-out" title="Kicsinyítés">−</button>',
@@ -2664,8 +2662,6 @@
         self.addEntity(p.x, p.y);
       } else if (act === "add-attr") {
         self.addAttrToSelected();
-      } else if (act === "delete") {
-        self.deleteSelected();
       } else if (act === "link") {
         self.setMode(self.state.mode === "link" ? "select" : "link");
       } else if (act === "zoom-in") {
@@ -2674,8 +2670,6 @@
         self.zoomCenter(1 / 1.15);
       } else if (act === "fit") {
         self.fit();
-      } else if (act === "arrange") {
-        self.arrange();
       } else if (act === "save") {
         self.touch(); self.flash("Mentve a böngészőbe.");
       } else if (act === "load") {
