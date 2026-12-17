@@ -116,8 +116,8 @@ egyik modellt sem módosítja.
   az egy oldalon pedig a táblafelé mutató **nyíl** jelzi a számosságot;
   mellette a kattintható `1` / `∞` címke áll.
 - **1 : 1 kapcsolat**nál csak a PK oldalon van nyíl, a másik oldalon sima
-  vonal ér a táblához, a vonal közepén pedig **`1:1` felirat** jelenik meg.
-  A számosság az oldalsávon vagy a kattintható `1` / `∞` címkével állítható át
+  vonal ér a táblához; a két végén `1` és `1` címke áll, külön felirat nincs
+  a vonalon. A számosság az oldalsávon vagy a kattintható `1` / `∞` címkével állítható át
   1 : 1-re (`1` és `∞` a két végen). Két PK mező között a számosság 1 : 1-hez
   rögzített (az oldalsávon a választó letiltva jelzi); ha az egyik mezőről
   lekerül a PK jelölés, az ilyen él 1 : ∞ lesz (a megmaradó PK oldal az „egy”).

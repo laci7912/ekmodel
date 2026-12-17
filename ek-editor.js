@@ -87,7 +87,7 @@
     rfield:    "<b>Mező</b> – a tábla egy oszlopa (attribútum).<br>Kattints rá a szerkesztéshez; dupla kattintással átnevezhető.",
     rpk:       "<b>Elsődleges kulcs (PK)</b> – egyedileg azonosítja a tábla sorait.<br>Aláhúzott név és PK jelzés.",
     rfk:       "<b>Idegen kulcs (FK)</b> – másik tábla kulcsára hivatkozó mező.<br>FK jelzés; a kapcsolat 1 : ∞.",
-    rrel:      "<b>Kapcsolat</b> – két mező közötti viszony (idegen kulcs alapján).<br>A vonal a megadott mezőkből indul; a varjúláb (több ágú jel) a „több”, a nyíl az „egy” oldalt jelöli. 1 : 1 esetén csak a PK oldalon van nyíl, a másik oldalon sima vonal, és a vonalon 1:1 felirat áll.",
+    rrel:      "<b>Kapcsolat</b> – két mező közötti viszony (idegen kulcs alapján).<br>A vonal a megadott mezőkből indul; a varjúláb (több ágú jel) a „több”, a nyíl az „egy” oldalt jelöli. 1 : 1 esetén csak a PK oldalon van nyíl, a másik oldalon sima vonal.",
     rcard:     "<b>Számosság</b> – 1 : ∞ (egy a többhöz) vagy 1 : 1.<br>Kattintással vált: 1 ↔ ∞; két PK mező között csak 1 : 1 lehet.",
     rlink:     "<b>Kapcsolat húzása</b> – fogd meg a mező melletti zöld pontot, és húzd a másik tábla egyik mezőjére.<br>A fejléc zöld pontjából indítva alapértelmezett mezőkkel jön létre a kapcsolat.",
     entity:    "<b>Egyed</b> – önállóan nyilvántartott dolog.<br>Téglalap.",
@@ -3098,26 +3098,6 @@
       " L" + fmt(tx) + "," + fmt(ty) +
       " L" + fmt(wx - px * 6.5) + "," + fmt(wy - py * 6.5);
   };
-  // a vonal felezőpontja (a vonalhossz fele mentén)
-  EKEditor.prototype.rMidPoint = function (pts) {
-    if (!pts || !pts.length) return { x: 0, y: 0 };
-    var total = 0, i;
-    for (i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-    var half = total / 2, acc = 0;
-    for (i = 1; i < pts.length; i++) {
-      var seg = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-      if (acc + seg >= half && seg > 0) {
-        var t = (half - acc) / seg;
-        return {
-          x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t,
-          y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t
-        };
-      }
-      acc += seg;
-    }
-    var pe = pts[pts.length - 1];
-    return { x: pe.x, y: pe.y };
-  };
   EKEditor.prototype.drawREdge = function (e, route) {
     if (!route) return;
     var selected = this.isSel("redge", e.id);
@@ -3147,15 +3127,6 @@
     var pb = { x: eb.x + eb.ox * 13, y: eb.y + eb.oy * 13 - 12 };
     this.drawRCard(g, e, "a", pa, e.aCard || "1");
     this.drawRCard(g, e, "b", pb, e.bCard || "\u221e");
-    // 1 : 1 kapcsolat felirata a vonal közepén
-    if (e.aCard === "1" && e.bCard === "1") {
-      var mp = this.rMidPoint(route.pts);
-      var pair = mk("text", {
-        class: "rcard-lbl rcard-pair", x: mp.x, y: mp.y - 12,
-        "data-tip": "rcard"
-      }, g);
-      pair.textContent = "1:1";
-    }
   };
 
   EKEditor.prototype.drawTable = function (t) {
@@ -3863,7 +3834,7 @@
           (pkLock ? 'Két PK mező között csak 1 : 1 kapcsolat lehet. ' : '') +
           'A vonal a kiválasztott két mezőből indul és oda fut be. ' +
           'A varjúláb (több ágú jel) a „több” oldalt, a nyíl az „egy” oldalt jelöli. ' +
-          '1 : 1 esetén csak a PK oldalon van nyíl, a másik oldalon sima vonal, és a vonalon 1:1 felirat áll. ' +
+          '1 : 1 esetén csak a PK oldalon van nyíl, a másik oldalon sima vonal. ' +
           'A vonalon lévő 1 / ∞ jelre kattintva is váltható a számosság.</div>' +
         '<div class="file-row" style="margin-top:10px"><button data-act="del">Törlés</button></div>';
       var selfC = this;
@@ -3923,7 +3894,6 @@
       '.rcard-lbl{fill:#16202b;font-size:15px;font-weight:700;text-anchor:middle;' +
         'dominant-baseline:middle;paint-order:stroke;stroke:#ffffff;stroke-width:5px;' +
         'stroke-linejoin:round}',
-      '.rcard-pair{fill:#2f5d7f;font-size:13px;letter-spacing:.02em}',
       '.hit{fill:none;stroke:none}'
     ].join('\n');
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' + Math.round(w) +

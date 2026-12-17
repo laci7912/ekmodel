@@ -277,8 +277,4 @@
   paint-order:stroke; stroke:var(--bg); stroke-width:5px; stroke-linejoin:round;
 }
 .ek-app .rcard-lbl:hover{fill:var(--accent); stroke:var(--bg)}
-.ek-app .rcard-pair{
-  fill:var(--accent); font-size:13px; letter-spacing:.02em;
-  cursor:default; pointer-events:none;
-}
 .ek-app .redge .hit{cursor:pointer}
