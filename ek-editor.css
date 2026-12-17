@@ -51,8 +51,12 @@
   display:flex; gap:8px; align-items:center; padding:10px 14px;
   background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap;
 }
-.ek-app header h1{font-size:15px; margin:0 12px 0 0; font-weight:600; letter-spacing:.3px}
+.ek-app header h1{font-size:15px; margin:0 12px 0 0; font-weight:600; letter-spacing:.3px;
+                  cursor:pointer; user-select:none; white-space:nowrap}
 .ek-app header h1 span{color:var(--accent)}
+.ek-app header h1 em{font-style:normal; font-size:12px; color:var(--muted); margin-left:2px}
+.ek-app header h1:hover em{color:var(--accent)}
+.ek-app [hidden]{display:none !important}
 /* gombcsoportok: egy sorban maradnak, a csoportok között törhet a sor */
 .ek-app .btnrow{display:inline-flex; gap:8px; align-items:center; flex-wrap:nowrap}
 .ek-app .spacer{flex:1}
@@ -233,3 +237,36 @@
   display:inline-block; font-weight:600; color:var(--accent);
   font-variant-numeric:tabular-nums;
 }
+
+/* ---------- R-vászon: relációs adatmodell ---------- */
+.ek-app .rtable-box{fill:var(--ent-fill); stroke:var(--ent-stroke); stroke-width:2}
+.ek-app .rtable-head{fill:var(--row); stroke:var(--ent-stroke); stroke-width:2}
+.ek-app .rtable-title{fill:var(--ent-ink); font-weight:700; font-size:13px;
+                      text-anchor:middle; dominant-baseline:middle; pointer-events:none}
+.ek-app .rtable.sel > .rtable-box{stroke:var(--accent); filter:drop-shadow(0 0 6px var(--glow))}
+.ek-app .rtable.sel > .rtable-head{stroke:var(--accent)}
+.ek-app .rrow-line{stroke:var(--line); stroke-width:1; pointer-events:none}
+.ek-app .rfield-bg{fill:transparent; stroke:none}
+.ek-app .rfield:hover .rfield-bg{fill:var(--hover)}
+.ek-app .rfield.sel .rfield-bg{fill:var(--row); stroke:var(--accent); stroke-width:1.4}
+.ek-app .rfield-name{fill:var(--ent-ink); font-size:12px; text-anchor:start;
+                     dominant-baseline:middle; pointer-events:none}
+.ek-app .rfield.pk .rfield-name{fill:var(--warn); font-weight:600; text-decoration:underline}
+.ek-app .rfield-type{fill:var(--muted); font-size:11px; text-anchor:end;
+                     dominant-baseline:middle; pointer-events:none}
+.ek-app .rbadge rect{stroke-width:1}
+.ek-app .rbadge text{font-size:8.5px; font-weight:700; text-anchor:middle;
+                     dominant-baseline:middle; pointer-events:none}
+.ek-app .rbadge.pk rect{fill:var(--field); stroke:var(--warn)}
+.ek-app .rbadge.pk text{fill:var(--warn)}
+.ek-app .rbadge.fk rect{fill:var(--field); stroke:var(--confirm)}
+.ek-app .rbadge.fk text{fill:var(--confirm)}
+.ek-app .redge-line{stroke:var(--edge); stroke-width:2; fill:none}
+.ek-app .redge.sel > .redge-line{stroke:var(--accent)}
+.ek-app .rcard-lbl{
+  fill:var(--card-ink); font-size:15px; font-weight:700;
+  text-anchor:middle; dominant-baseline:middle; cursor:pointer;
+  paint-order:stroke; stroke:var(--bg); stroke-width:5px; stroke-linejoin:round;
+}
+.ek-app .rcard-lbl:hover{fill:var(--accent); stroke:var(--bg)}
+.ek-app .redge .hit{cursor:pointer}

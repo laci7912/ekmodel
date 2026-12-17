@@ -13,11 +13,17 @@
 
   var NS = "http://www.w3.org/2000/svg";
   var CARDS = ["1", "N", "M"];
+  var RCARDS = ["1", "\u221e"];        // relációs számosság: 1 : ∞ (egy a többhöz)
+  var RTYPES = ["INT", "BIGINT", "SMALLINT", "VARCHAR(50)", "VARCHAR(100)",
+    "VARCHAR(255)", "CHAR(1)", "TEXT", "DATE", "DATETIME", "TIME",
+    "DECIMAL(10,2)", "FLOAT", "DOUBLE", "BOOLEAN"];
   var ATTR_KINDS = ["simple", "multi", "derived"];
   var ATTR_LABELS = { simple: "Egyszerű", multi: "Többértékű", derived: "Származtatott" };
   var MIN_ZOOM = 0.25, MAX_ZOOM = 3;
   var BASE_W = 132, BASE_H = 56, ATTR_H = 15;
+  var R_HEAD = 32, R_ROW = 24, R_PAD = 6;   // R-vászon: tábla fejléc, sor, alsó margó
   var STORE_KEY = "ek-editor-v2";
+  var STORE_R_KEY = "ek-editor-r-v1";
   var STORE_THEME_KEY = "ek-editor-theme";
   var instance = 0;
 
@@ -47,8 +53,37 @@
             '<path d="M11 8V3"/><path d="M16 12h4"/><path d="M6 12H2"/>' }
   ];
 
+  // R-vászon (relációs modell) jelmagyarázata
+  var R_LEGEND = [
+    { key: "rtable", label: "Tábla",
+      icon: '<rect x="2.5" y="3.5" width="17" height="14" rx="1.5"/>' +
+            '<path d="M2.5 8h17"/><path d="M8 8v9.5"/>' },
+    { key: "rfield", label: "Mező (név és típus)",
+      icon: '<rect x="2.5" y="5.5" width="17" height="10" rx="1.5"/>' +
+            '<path d="M5.5 8.8h6M5.5 12.2h4M14.5 8.8h3M14.5 12.2h3"/>' },
+    { key: "rpk", label: "Elsődleges kulcs (PK)",
+      icon: '<circle cx="7" cy="10.5" r="3.2"/><path d="M10.2 10.5h8"/>' +
+            '<path d="M15.5 10.5v3.2M18.4 10.5v2.2"/>' },
+    { key: "rfk", label: "Idegen kulcs (FK)",
+      icon: '<path d="M3 10.5h11"/><path d="M10.5 6.5l4 4-4 4"/>' +
+            '<path d="M19 5v11"/>' },
+    { key: "rrel", label: "Kapcsolat (1 : ∞)",
+      icon: '<path d="M3 10.5h16"/><path d="M5.5 6.5v8"/>' +
+            '<path d="M19 10.5l-5-3.5M19 10.5l-5 3.5M19 10.5h-5"/>' },
+    { key: "rcard", label: "Számosság (1 vagy ∞)",
+      icon: '<path d="M2 7v7"/><path d="M9.5 10.5c1.4-2.4 3.8-2.4 3.8 0s-2.4 2.4-3.8 0' +
+            'c-1.4-2.4-3.8-2.4-3.8 0s2.4 2.4 3.8 0z"/>' +
+            '<path d="M16.5 7.5c2 1.8 2 4.2 0 6M19 6.5c3 2.6 3 5.4 0 8"/>' }
+  ];
+
   // magyarázatok – ezek jelennek meg az elem fölé vive az egeret
   var TIPS = {
+    rtable:    "<b>Tábla</b> – a relációs modell egy táblája (reláció).<br>A fejlécben a tábla neve, alatta a mezők neve és típusa.",
+    rfield:    "<b>Mező</b> – a tábla egy oszlopa (attribútum).<br>Kattints rá a szerkesztéshez; dupla kattintással átnevezhető.",
+    rpk:       "<b>Elsődleges kulcs (PK)</b> – egyedileg azonosítja a tábla sorait.<br>Aláhúzott név és PK jelzés.",
+    rfk:       "<b>Idegen kulcs (FK)</b> – másik tábla kulcsára hivatkozó mező.<br>FK jelzés; a kapcsolat 1 : ∞.",
+    rrel:      "<b>Kapcsolat</b> – két tábla közötti viszony (idegen kulcs alapján).<br>A vonal két végén 1 és ∞ számosság.",
+    rcard:     "<b>Számosság</b> – 1 : ∞ (egy a többhöz).<br>Kattintással vált: 1 ↔ ∞.",
     entity:    "<b>Egyed</b> – önállóan nyilvántartott dolog.<br>Téglalap.",
     weak:      "<b>Gyenge egyed</b> – más egyedtől függő egyed.<br>Dupla téglalap, azonosító kapcsolattal kötődik a szülőjéhez.",
     attr:      "<b>Egyszerű attribútum</b> – egy egyed tulajdonsága.<br>Ellipszis.",
@@ -63,12 +98,39 @@
     nary:      "<b>Háromágú kapcsolat</b> – egy kapcsolathoz három egyed tartozik (pl. 1:N:M vagy N:M:P).<br>A gyémántból három vonal indul; a számosság vonalanként állítható."
   };
 
+  var HINTS_EK = [
+    '<kbd>dupla katt</kbd> vászon – új entitás<br>',
+    '<kbd>dupla katt</kbd> elemre – átnevezés<br>',
+    '<kbd>katt</kbd> az 1 / N / M címkére – váltás<br>',
+    '<kbd>húzás</kbd> zöld pontról – kapcsolat<br>',
+    '<kbd>kapcsolat</kbd> kijelölése – 3. egyed hozzáadása<br>',
+    '<kbd>Delete</kbd> – törlés<br>',
+    '<kbd>szóköz</kbd>+húzás / <kbd>jobb gomb</kbd> – görgetés<br>',
+    '<kbd>Ctrl</kbd>+<kbd>görgő</kbd> – nagyítás<br>',
+    '<kbd>Ctrl</kbd>+<kbd>S</kbd> – mentés<br>',
+    '<kbd>Esc</kbd> – kijelölés törlése'
+  ].join("");
+  var HINTS_R = [
+    '<kbd>+ Tábla</kbd> – új tábla négy mezővel<br>',
+    '<kbd>dupla katt</kbd> vászon – új tábla<br>',
+    '<kbd>dupla katt</kbd> táblán / mezőn – átnevezés<br>',
+    '<kbd>húzás</kbd> a fejlécen – tábla mozgatása<br>',
+    '<kbd>katt</kbd> az 1 / ∞ jelre – számosság váltása<br>',
+    '<kbd>Delete</kbd> – törlés<br>',
+    '<kbd>szóköz</kbd>+húzás / <kbd>jobb gomb</kbd> – görgetés<br>',
+    '<kbd>Ctrl</kbd>+<kbd>görgő</kbd> – nagyítás<br>',
+    '<kbd>Ctrl</kbd>+<kbd>S</kbd> – mentés<br>',
+    '<kbd>Esc</kbd> – kijelölés törlése'
+  ].join("");
+
   var TEMPLATE = [
     '<header>',
-    '  <h1>EK-<span>vászon</span></h1>',
+    '  <h1 data-act="view-toggle" title="Váltás: R-vászon (relációs modell)">EK-<span>vászon</span> <em>⇄</em></h1>',
     '  <span class="btnrow">',
-    '  <button data-act="add-entity" class="on">+ Entitás</button>',
-    '  <button data-act="add-attr">+ Attribútum</button>',
+    '  <button data-act="add-entity" data-only="ek" class="on">+ Entitás</button>',
+    '  <button data-act="add-attr" data-only="ek">+ Attribútum</button>',
+    '  <button data-act="add-table" data-only="r" class="on" hidden>+ Tábla</button>',
+    '  <button data-act="add-field" data-only="r" hidden>+ Mező</button>',
     '  <button data-act="link">Kapcsolat</button>',
     '  </span>',
     '  <span class="btnrow">',
@@ -107,18 +169,7 @@
     '    <h2>Jelmagyarázat</h2>',
     '    <div class="legend" data-role="legend"></div>',
     '    <h2>Súgó</h2>',
-    '    <div class="hint">',
-    '      <kbd>dupla katt</kbd> vászon – új entitás<br>',
-    '      <kbd>dupla katt</kbd> elemre – átnevezés<br>',
-    '      <kbd>katt</kbd> az 1 / N / M címkére – váltás<br>',
-    '      <kbd>húzás</kbd> zöld pontról – kapcsolat<br>',
-    '      <kbd>kapcsolat</kbd> kijelölése – 3. egyed hozzáadása<br>',
-    '      <kbd>Delete</kbd> – törlés<br>',
-    '      <kbd>szóköz</kbd>+húzás / <kbd>jobb gomb</kbd> – görgetés<br>',
-    '      <kbd>Ctrl</kbd>+<kbd>görgő</kbd> – nagyítás<br>',
-    '      <kbd>Ctrl</kbd>+<kbd>S</kbd> – mentés<br>',
-    '      <kbd>Esc</kbd> – kijelölés törlése',
-    '    </div>',
+    '    <div class="hint" data-role="hint"></div>',
     '    <h2>Állapot</h2>',
     '    <div class="hint" data-role="status">–</div>',
     '  </aside>',
@@ -175,8 +226,10 @@
     this.status = root.querySelector('[data-role="status"]');
     this.zoomLbl= root.querySelector('[data-role="zoom"]');
     this.legend = root.querySelector('[data-role="legend"]');
+    this.hintBox= root.querySelector('[data-role="hint"]');
     this.tip    = root.querySelector('[data-role="tip"]');
     this.gridId = "ek-grid-" + this.id;
+    this.view = "ek";            // 'ek' (egyed-kapcsolat) | 'r' (relációs)
 
     this.state = {
       entities: [], edges: [], nextId: 1,
@@ -186,6 +239,15 @@
       mode: "select",          // 'select' | 'link'
       drag: null,
       spaceDown: false,
+      lastTap: null
+    };
+    // R-vászon állapota (külön modell és külön nézet)
+    this.rstate = {
+      tables: [], edges: [], nextId: 1,
+      zoom: 1, px: 0, py: 0,
+      selected: null,          // {kind:'rtable'|'rfield'|'redge', id, owner}
+      mode: "select",
+      drag: null,
       lastTap: null
     };
 
@@ -199,13 +261,18 @@
 
     var saved = this.load(true);
     if (!saved) this.seed();
+    this.loadR(true);
     this.select(null);
   }
 
   /* ------------------------------------------------------------------ */
   /* modell                                                              */
   /* ------------------------------------------------------------------ */
+  EKEditor.prototype.viewState = function () {
+    return this.view === "r" ? this.rstate : this.state;
+  };
   EKEditor.prototype.uid = function () { return "n" + (this.state.nextId++); };
+  EKEditor.prototype.uidR = function () { return "r" + (this.rstate.nextId++); };
   EKEditor.prototype.ent = function (id) {
     var list = this.state.entities;
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
@@ -217,7 +284,7 @@
     return null;
   };
   EKEditor.prototype.isSel = function (kind, id, owner) {
-    var s = this.state.selected;
+    var s = this.viewState().selected;
     return !!s && s.kind === kind && s.id === id &&
       (owner === undefined || s.owner === owner);
   };
@@ -414,6 +481,7 @@
   /* rajzolás                                                            */
   /* ------------------------------------------------------------------ */
   EKEditor.prototype.render = function () {
+    if (this.view === "r") { this.renderR(); return; }
     var s = this.state, world = this.world, i;
     clear(world);
     world.setAttribute("transform",
@@ -953,13 +1021,14 @@
   /* interakció                                                          */
   /* ------------------------------------------------------------------ */
   EKEditor.prototype.isDouble = function (kind, id) {
-    var now = Date.now(), last = this.state.lastTap;
-    this.state.lastTap = { kind: kind, id: id, t: now };
+    var vs = this.viewState();
+    var now = Date.now(), last = vs.lastTap;
+    vs.lastTap = { kind: kind, id: id, t: now };
     return !!last && last.kind === kind && last.id === id && now - last.t < 380;
   };
 
   EKEditor.prototype.select = function (sel) {
-    this.state.selected = sel;
+    this.viewState().selected = sel;
     this.renderProps();
     this.render();
   };
@@ -995,10 +1064,12 @@
   };
 
   EKEditor.prototype.bindCanvas = function () {
-    var self = this, s = this.state;
+    var self = this;
+    function vs() { return self.viewState(); }
 
     this.svg.addEventListener("pointerdown", function (ev) {
-      if (s.spaceDown || ev.button === 1 || ev.button === 2) {
+      var s = vs();
+      if (self.state.spaceDown || ev.button === 1 || ev.button === 2) {
         s.drag = { kind: "pan", sx: ev.clientX, sy: ev.clientY, px: s.px, py: s.py };
         self.canvas.classList.add("panning");
         ev.preventDefault();
@@ -1009,7 +1080,7 @@
     this.svg.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
 
     this.svg.addEventListener("pointermove", function (ev) {
-      var d = s.drag;
+      var s = vs(), d = s.drag;
       if (!d) return;
       if (d.kind === "move") {
         var p = self.toWorld(ev.clientX, ev.clientY);
@@ -1017,10 +1088,20 @@
         d.ent.y = fmt(p.y + d.dy);
         d.moved = true;
         self.render();
+      } else if (d.kind === "rmove") {
+        var pm = self.toWorld(ev.clientX, ev.clientY);
+        d.table.x = fmt(pm.x + d.dx);
+        d.table.y = fmt(pm.y + d.dy);
+        d.moved = true;
+        self.render();
       } else if (d.kind === "link") {
         var q = self.toWorld(ev.clientX, ev.clientY);
         d.x = q.x; d.y = q.y;
         self.drawPreview();
+      } else if (d.kind === "rlink") {
+        var qr = self.toWorld(ev.clientX, ev.clientY);
+        d.x = qr.x; d.y = qr.y;
+        self.drawPreviewR();
       } else if (d.kind === "pan") {
         s.px = d.px + (ev.clientX - d.sx);
         s.py = d.py + (ev.clientY - d.sy);
@@ -1032,16 +1113,19 @@
     this.svg.addEventListener("pointercancel", function (ev) { self.endDrag(ev); });
     window.addEventListener("pointerup", function (ev) { self.endDrag(ev); });
     this.svg.addEventListener("pointerleave", function (ev) {
-      if (self.state.drag && self.state.drag.kind === "link") self.endDrag(ev);
+      var d = self.viewState().drag;
+      if (d && (d.kind === "link" || d.kind === "rlink")) self.endDrag(ev);
     });
 
     this.svg.addEventListener("dblclick", function (ev) {
       if (ev.target.closest("[data-kind]")) return;
       var p = self.toWorld(ev.clientX, ev.clientY);
-      self.addEntity(p.x, p.y);
+      if (self.view === "r") self.addTable(p.x, p.y);
+      else self.addEntity(p.x, p.y);
     });
 
     this.svg.addEventListener("wheel", function (ev) {
+      var s = vs();
       if (ev.ctrlKey || ev.metaKey) {
         ev.preventDefault();
         var r = self.svg.getBoundingClientRect();
@@ -1056,6 +1140,7 @@
   };
 
   EKEditor.prototype.endDrag = function (ev) {
+    if (this.view === "r") { this.endDragR(ev); return; }
     var s = this.state, d = s.drag;
     this.canvas.classList.remove("panning");
     if (!d) return;
@@ -1086,6 +1171,40 @@
     mk("line", {
       id: "ek-preview-" + this.id,
       x1: d.a.x, y1: d.a.y, x2: d.x, y2: d.y,
+      stroke: "#7ee787", "stroke-width": 2,
+      "stroke-dasharray": "6 5", "pointer-events": "none"
+    }, this.world);
+  };
+
+  EKEditor.prototype.endDragR = function (ev) {
+    var rs = this.rstate, d = rs.drag;
+    this.canvas.classList.remove("panning");
+    if (!d) return;
+    if (d.kind === "rlink") {
+      var target = this.hitTable(ev.clientX, ev.clientY);
+      if (target && target.id !== d.a.id) {
+        rs.edges.push({
+          id: this.uidR(), a: d.a.id, b: target.id,
+          aCard: "1", bCard: "\u221e"
+        });
+        this.setMode("select");
+      }
+      var preview = this.world.querySelector("#ek-preview-" + this.id);
+      if (preview && preview.parentNode) preview.parentNode.removeChild(preview);
+    }
+    if (d.moved) this.touch();
+    rs.drag = null;
+    this.render();
+  };
+
+  EKEditor.prototype.drawPreviewR = function () {
+    var d = this.rstate.drag;
+    if (!d || d.kind !== "rlink") return;
+    var old = this.world.querySelector("#ek-preview-" + this.id);
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    mk("line", {
+      id: "ek-preview-" + this.id,
+      x1: d.sx, y1: d.sy, x2: d.x, y2: d.y,
       stroke: "#7ee787", "stroke-width": 2,
       "stroke-dasharray": "6 5", "pointer-events": "none"
     }, this.world);
@@ -1285,6 +1404,7 @@
   };
 
   EKEditor.prototype.deleteSelected = function () {
+    if (this.view === "r") { this.deleteSelectedR(); return; }
     var s = this.state.selected, i;
     if (!s) return;
     if (s.kind === "entity") {
@@ -1341,7 +1461,7 @@
   };
 
   EKEditor.prototype.setMode = function (mode) {
-    this.state.mode = mode;
+    this.viewState().mode = mode;
     var btn = this.root.querySelector('[data-act="link"]');
     if (btn) btn.classList.toggle("on", mode === "link");
     this.canvas.classList.toggle("pan", mode === "link");
@@ -1352,7 +1472,7 @@
   /* nézet                                                               */
   /* ------------------------------------------------------------------ */
   EKEditor.prototype.zoomAt = function (factor, cx, cy) {
-    var s = this.state;
+    var s = this.viewState();
     var r = this.svg.getBoundingClientRect();
     var before = this.toWorld(r.left + cx, r.top + cy);
     s.zoom = clamp(+(s.zoom * factor).toFixed(3), MIN_ZOOM, MAX_ZOOM);
@@ -1362,7 +1482,8 @@
   };
 
   EKEditor.prototype.fit = function () {
-    var s = this.state, b = this.bounds();
+    var s = this.viewState();
+    var b = this.view === "r" ? this.boundsR() : this.bounds();
     if (!b) { s.zoom = 1; s.px = 0; s.py = 0; this.render(); return; }
     var r = this.svg.getBoundingClientRect(), pad = 48;
     var z = Math.min(
@@ -2181,7 +2302,10 @@
 
   EKEditor.prototype.touch = function () {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(this.serialize()));
+      if (this.view === "r")
+        localStorage.setItem(STORE_R_KEY, JSON.stringify(this.serializeR()));
+      else
+        localStorage.setItem(STORE_KEY, JSON.stringify(this.serialize()));
     } catch (err) { /* privát mód */ }
   };
 
@@ -2223,12 +2347,847 @@
     }];
   };
 
+  /* ------------------------------------------------------------------ */
+  /* R-vászon: relációs adatmodell (táblák, mezők, PK/FK, 1:∞)          */
+  /* ------------------------------------------------------------------ */
+  EKEditor.prototype.setView = function (view) {
+    view = view === "r" ? "r" : "ek";
+    this.closeOverlay(false);
+    this.state.drag = null;
+    this.rstate.drag = null;
+    this.state.mode = "select";
+    this.rstate.mode = "select";
+    this.canvas.classList.remove("panning");
+    this.view = view;
+    this.root.classList.toggle("is-r", view === "r");
+    var h1 = this.root.querySelector("header h1");
+    if (h1) {
+      h1.innerHTML = view === "r"
+        ? 'R-<span>vászon</span> <em>\u21c4</em>'
+        : 'EK-<span>vászon</span> <em>\u21c4</em>';
+      h1.title = view === "r"
+        ? "Váltás: EK-vászon (egyed-kapcsolat modell)"
+        : "Váltás: R-vászon (relációs modell)";
+    }
+    var only = this.root.querySelectorAll("[data-only]"), i;
+    for (i = 0; i < only.length; i++) {
+      only[i].hidden = only[i].getAttribute("data-only") !== view;
+    }
+    this.viewState().selected = null;
+    this.renderHints();
+    this.renderLegend();
+    this.renderProps();
+    this.setMode("select");
+  };
+
+  EKEditor.prototype.renderHints = function () {
+    if (this.hintBox) this.hintBox.innerHTML = this.view === "r" ? HINTS_R : HINTS_EK;
+    if (this.empty) this.empty.textContent = this.view === "r"
+      ? "Kattints a + Tábla gombra: új tábla négy mezővel."
+      : "Dupla kattintás a vászonra: új entitás.";
+  };
+
+  EKEditor.prototype.rtable = function (id) {
+    var list = this.rstate.tables;
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  };
+  EKEditor.prototype.redge = function (id) {
+    var list = this.rstate.edges;
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  };
+
+  /* --- R-modell geometria --- */
+  EKEditor.prototype.tableWidth = function (t) {
+    var w = String(t.name || "").length * 8.4 + 34, i;
+    for (i = 0; i < t.fields.length; i++) {
+      var f = t.fields[i];
+      var bw = (f.pk ? 25 : 0) + (f.fk ? 25 : 0);
+      var need = String(f.name || "").length * 7.0 +
+                 String(f.type || "").length * 6.2 + bw + 36;
+      if (need > w) w = need;
+    }
+    return clamp(w, 190, 340);
+  };
+  EKEditor.prototype.tableHeight = function (t) {
+    return R_HEAD + Math.max(1, t.fields.length) * R_ROW + R_PAD;
+  };
+  EKEditor.prototype.tableBox = function (t) {
+    var w = this.tableWidth(t), h = this.tableHeight(t);
+    return { minX: t.x, minY: t.y, maxX: t.x + w, maxY: t.y + h, w: w, h: h };
+  };
+  EKEditor.prototype.boundsR = function () {
+    var ts = this.rstate.tables, i;
+    if (!ts.length) return null;
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (i = 0; i < ts.length; i++) {
+      var b = this.tableBox(ts[i]);
+      minX = Math.min(minX, b.minX); minY = Math.min(minY, b.minY);
+      maxX = Math.max(maxX, b.maxX); maxY = Math.max(maxY, b.maxY);
+    }
+    return { minX: minX, minY: minY, maxX: maxX, maxY: maxY };
+  };
+  EKEditor.prototype.rectExit = function (t, ux, uy) {
+    var w = this.tableWidth(t), h = this.tableHeight(t);
+    var cx = t.x + w / 2, cy = t.y + h / 2;
+    var tx = Math.abs(ux) > 1e-6 ? (w / 2) / Math.abs(ux) : Infinity;
+    var ty = Math.abs(uy) > 1e-6 ? (h / 2) / Math.abs(uy) : Infinity;
+    var d = Math.min(tx, ty);
+    if (!isFinite(d)) d = w / 2;
+    return { x: cx + ux * d, y: cy + uy * d };
+  };
+  EKEditor.prototype.redgePair = function (e) {
+    var rs = this.rstate, i;
+    var lo = e.a < e.b ? e.a : e.b, hi = e.a < e.b ? e.b : e.a;
+    var idx = -1, count = 0;
+    for (i = 0; i < rs.edges.length; i++) {
+      var o = rs.edges[i];
+      if (!o.a || !o.b) continue;
+      var a = o.a < o.b ? o.a : o.b, b = o.a < o.b ? o.b : o.a;
+      if (a !== lo || b !== hi) continue;
+      if (o.id === e.id) idx = count;
+      count++;
+    }
+    if (count < 2) return null;
+    return { idx: idx, count: count };
+  };
+  EKEditor.prototype.redgeGeom = function (e) {
+    var ta = this.rtable(e.a), tb = this.rtable(e.b);
+    if (!ta || !tb) return null;
+    var wa = this.tableWidth(ta), ha = this.tableHeight(ta);
+    var wb = this.tableWidth(tb), hb = this.tableHeight(tb);
+    var ca = { x: ta.x + wa / 2, y: ta.y + ha / 2 };
+    var cb = { x: tb.x + wb / 2, y: tb.y + hb / 2 };
+    var dx = cb.x - ca.x, dy = cb.y - ca.y, L = Math.hypot(dx, dy) || 1;
+    var ux = dx / L, uy = dy / L;
+    var pA = this.rectExit(ta, ux, uy);
+    var pB = this.rectExit(tb, -ux, -uy);
+    var nx = -uy, ny = ux;
+    var pi = this.redgePair(e);
+    var off = pi ? (pi.idx - (pi.count - 1) / 2) * 26 : 0;
+    pA = { x: pA.x + nx * off, y: pA.y + ny * off };
+    pB = { x: pB.x + nx * off, y: pB.y + ny * off };
+    return { pA: pA, pB: pB, ux: ux, uy: uy, nx: nx, ny: ny,
+             L: Math.hypot(pB.x - pA.x, pB.y - pA.y) };
+  };
+
+  /* --- R-modell rajzolás --- */
+  EKEditor.prototype.renderR = function () {
+    var rs = this.rstate, world = this.world, i;
+    clear(world);
+    world.setAttribute("transform",
+      "translate(" + rs.px + "," + rs.py + ") scale(" + rs.zoom + ")");
+
+    mk("rect", {
+      x: -8000, y: -8000, width: 16000, height: 16000,
+      fill: "url(#" + this.gridId + ")", "pointer-events": "none"
+    }, world);
+
+    for (i = 0; i < rs.edges.length; i++) this.drawREdge(rs.edges[i]);
+    for (i = 0; i < rs.tables.length; i++) this.drawTable(rs.tables[i]);
+
+    this.empty.style.display = rs.tables.length ? "none" : "flex";
+    this.zoomLbl.textContent = Math.round(rs.zoom * 100) + "%";
+    var extra = rs.selected ? " · kijelölve: " +
+      ({ rtable: "tábla", rfield: "mező", redge: "kapcsolat" })[rs.selected.kind] : "";
+    this.status.textContent = rs.tables.length + " tábla · " +
+      rs.edges.length + " kapcsolat" + extra;
+  };
+
+  EKEditor.prototype.drawRCard = function (g, e, end, p, card) {
+    var key = end + "Card";
+    var t = mk("text", {
+      class: "rcard-lbl", x: p.x, y: p.y,
+      "data-kind": "rcard", "data-id": e.id, "data-end": end,
+      "data-tip": "rcard"
+    }, g);
+    t.textContent = card || (end === "a" ? "1" : "\u221e");
+    t.addEventListener("pointerdown", function (ev) {
+      ev.stopPropagation();
+      var def = end === "a" ? "1" : "\u221e";
+      var cur = RCARDS.indexOf(e[key]) >= 0 ? e[key] : def;
+      e[key] = cur === "1" ? "\u221e" : "1";
+      this.touch();
+      this.render();
+      this.renderProps();
+    }.bind(this));
+  };
+
+  EKEditor.prototype.drawREdge = function (e) {
+    var gm = this.redgeGeom(e);
+    if (!gm) return;
+    var selected = this.isSel("redge", e.id);
+    var g = mk("g", { class: "redge" + (selected ? " sel" : "") }, this.world);
+    g.addEventListener("pointerdown", function (ev) {
+      ev.stopPropagation();
+      this.select({ kind: "redge", id: e.id });
+    }.bind(this));
+
+    mk("line", {
+      class: "redge-line", x1: gm.pA.x, y1: gm.pA.y,
+      x2: gm.pB.x, y2: gm.pB.y
+    }, g);
+    mk("line", {
+      class: "hit", x1: gm.pA.x, y1: gm.pA.y, x2: gm.pB.x, y2: gm.pB.y,
+      "stroke-width": 18, "data-kind": "redge", "data-id": e.id,
+      "data-tip": "rrel"
+    }, g);
+
+    // számosságok: 1 az egyik, ∞ a másik tábla felőli oldalon
+    var L = gm.L || 1;
+    var tA = Math.min(0.5, Math.max(0.16, 20 / L));
+    var tB = 1 - tA;
+    var nX = gm.nx, nY = gm.ny;
+    if (nY > 0) { nX = -nX; nY = -nY; }
+    var off = 14;
+    var dx = gm.pB.x - gm.pA.x, dy = gm.pB.y - gm.pA.y;
+    var pa = { x: gm.pA.x + dx * tA + nX * off, y: gm.pA.y + dy * tA + nY * off };
+    var pb = { x: gm.pA.x + dx * tB + nX * off, y: gm.pA.y + dy * tB + nY * off };
+    this.drawRCard(g, e, "a", pa, e.aCard || "1");
+    this.drawRCard(g, e, "b", pb, e.bCard || "\u221e");
+  };
+
+  EKEditor.prototype.drawTable = function (t) {
+    var w = this.tableWidth(t), h = this.tableHeight(t), x = t.x, y = t.y, i;
+    var selT = this.isSel("rtable", t.id);
+    var g = mk("g", {
+      class: "rtable" + (selT ? " sel" : ""), "data-tip": "rtable"
+    }, this.world);
+
+    mk("rect", { class: "rtable-box", x: x, y: y, width: w, height: h, rx: 6 }, g);
+    mk("path", {
+      class: "rtable-head",
+      d: "M" + (x + 6) + "," + y + " H" + (x + w - 6) +
+         " Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + 6) +
+         " V" + (y + R_HEAD) + " H" + x + " V" + (y + 6) +
+         " Q" + x + "," + y + " " + (x + 6) + "," + y + " Z"
+    }, g);
+
+    var title = mk("text", {
+      class: "rtable-title", x: x + w / 2, y: y + R_HEAD / 2 + 0.5
+    }, g);
+    title.textContent = t.name;
+    var tw = String(t.name).length * 8.2;
+    if (tw > w - 16) {
+      title.setAttribute("textLength", w - 16);
+      title.setAttribute("lengthAdjust", "spacingAndGlyphs");
+    }
+
+    var hh = mk("rect", {
+      class: "hit", x: x, y: y, width: w, height: R_HEAD,
+      "data-kind": "rtable", "data-id": t.id
+    }, g);
+    hh.addEventListener("pointerdown", function (ev) { this.startDragR(ev, t); }.bind(this));
+    hh.addEventListener("dblclick", function (ev) {
+      ev.stopPropagation();
+      if (this.rstate.mode === "link") return;
+      this.select({ kind: "rtable", id: t.id });
+      this.editTable(t);
+    }.bind(this));
+
+    if (!t.fields.length) {
+      var nt = mk("text", {
+        class: "rfield-type", x: x + w / 2, y: y + R_HEAD + R_ROW / 2,
+        "text-anchor": "middle"
+      }, g);
+      nt.textContent = "(nincs mező)";
+    }
+
+    for (i = 0; i < t.fields.length; i++) {
+      var f = t.fields[i], ry = y + R_HEAD + i * R_ROW, mid = ry + R_ROW / 2;
+      if (i > 0) mk("line", { class: "rrow-line", x1: x + 1, y1: ry, x2: x + w - 1, y2: ry }, g);
+      var selF = this.isSel("rfield", f.id, t.id);
+      var gf = mk("g", {
+        class: "rfield" + (f.pk ? " pk" : "") + (f.fk ? " fk" : "") + (selF ? " sel" : ""),
+        "data-tip": "rfield"
+      }, g);
+      mk("rect", { class: "rfield-bg", x: x + 1, y: ry, width: w - 2, height: R_ROW }, gf);
+      mk("rect", {
+        class: "hit", x: x, y: ry, width: w, height: R_ROW,
+        "data-kind": "rfield", "data-id": f.id, "data-owner": t.id
+      }, gf);
+
+      var badgeArea = (f.pk ? 25 : 0) + (f.fk ? 25 : 0);
+      var avail = w - 24 - badgeArea;
+      var typeW = String(f.type || "").length * 6.1;
+      var nameW = String(f.name || "").length * 6.9;
+      var typeShare = Math.min(typeW, Math.min(88, avail * 0.45));
+      var nameShare = Math.max(24, avail - typeShare - 8);
+
+      var bn = mk("text", { class: "rfield-name", x: x + 10, y: mid }, gf);
+      bn.textContent = f.name;
+      if (nameW > nameShare) {
+        bn.setAttribute("textLength", nameShare);
+        bn.setAttribute("lengthAdjust", "spacingAndGlyphs");
+      }
+      var typeRight = x + w - 8 - badgeArea - 6;
+      var bt = mk("text", { class: "rfield-type", x: typeRight, y: mid }, gf);
+      bt.textContent = f.type || "";
+      if (typeW > typeShare) {
+        bt.setAttribute("textLength", typeShare);
+        bt.setAttribute("lengthAdjust", "spacingAndGlyphs");
+      }
+
+      var bx = x + w - 8 - badgeArea;
+      if (f.pk) {
+        var gp = mk("g", { class: "rbadge pk", "data-tip": "rpk" }, gf);
+        mk("rect", { x: bx, y: mid - 7.5, width: 22, height: 15, rx: 3 }, gp);
+        var tp = mk("text", { x: bx + 11, y: mid + 0.5 }, gp);
+        tp.textContent = "PK";
+        bx += 25;
+      }
+      if (f.fk) {
+        var gk = mk("g", { class: "rbadge fk", "data-tip": "rfk" }, gf);
+        mk("rect", { x: bx, y: mid - 7.5, width: 22, height: 15, rx: 3 }, gk);
+        var tk = mk("text", { x: bx + 11, y: mid + 0.5 }, gk);
+        tk.textContent = "FK";
+      }
+
+      (function (table, field) {
+        function pick(ev) {
+          if (this.rstate.mode === "link") { this.startLinkR(table, ev); return; }
+          ev.stopPropagation();
+          if (this.isDouble("rfield", field.id)) {
+            this.select({ kind: "rfield", id: field.id, owner: table.id });
+            this.editField(table, field);
+            return;
+          }
+          this.select({ kind: "rfield", id: field.id, owner: table.id });
+        }
+        gf.addEventListener("pointerdown", pick.bind(this));
+        gf.addEventListener("dblclick", function (ev) {
+          ev.stopPropagation();
+          if (this.rstate.mode === "link") return;
+          this.select({ kind: "rfield", id: field.id, owner: table.id });
+          this.editField(table, field);
+        }.bind(this));
+      }).call(this, t, f);
+    }
+
+    if (this.rstate.mode === "link") {
+      var handle = mk("circle", {
+        class: "link-handle", cx: x + w - 12, cy: y + R_HEAD / 2, r: 7,
+        fill: "#7ee787", stroke: "#04212e", "stroke-width": 2
+      }, this.world);
+      handle.addEventListener("pointerdown", function (ev) {
+        ev.stopPropagation();
+        this.startLinkR(t, ev);
+      }.bind(this));
+    }
+  };
+
+  /* --- R-modell szerkesztés --- */
+  EKEditor.prototype.hitTable = function (clientX, clientY) {
+    var p = this.toWorld(clientX, clientY), list = this.rstate.tables;
+    for (var i = list.length - 1; i >= 0; i--) {
+      var b = this.tableBox(list[i]);
+      if (p.x >= b.minX && p.x <= b.maxX && p.y >= b.minY && p.y <= b.maxY) return list[i];
+    }
+    return null;
+  };
+  EKEditor.prototype.viewBoundsR = function () {
+    var r = this.svg.getBoundingClientRect();
+    var p1 = this.toWorld(r.left, r.top), p2 = this.toWorld(r.left + r.width, r.top + r.height);
+    return {
+      minX: Math.min(p1.x, p2.x), minY: Math.min(p1.y, p2.y),
+      maxX: Math.max(p1.x, p2.x), maxY: Math.max(p1.y, p2.y)
+    };
+  };
+  EKEditor.prototype.findFreeSpotR = function (t, cx, cy) {
+    var self = this, i, gap = 26;
+    var tw = this.tableWidth(t), th = this.tableHeight(t);
+    var boxes = [];
+    for (i = 0; i < this.rstate.tables.length; i++) boxes.push(this.tableBox(this.rstate.tables[i]));
+    var view = this.viewBoundsR(), margin = 12;
+
+    function test(x, y) {
+      var b = { minX: x - tw / 2, minY: y - th / 2, maxX: x + tw / 2, maxY: y + th / 2 };
+      for (var j = 0; j < boxes.length; j++) {
+        var o = boxes[j];
+        if (b.minX < o.maxX + gap && b.maxX > o.minX - gap &&
+            b.minY < o.maxY + gap && b.maxY > o.minY - gap) return null;
+      }
+      var inView = b.minX >= view.minX + margin && b.maxX <= view.maxX - margin &&
+                   b.minY >= view.minY + margin && b.maxY <= view.maxY - margin;
+      return { x: x - tw / 2, y: y - th / 2, inView: inView };
+    }
+    var hit = test(cx, cy);
+    if (hit) return hit;
+
+    var diag = Math.hypot(view.maxX - view.minX, view.maxY - view.minY);
+    var corners = [[view.minX, view.minY], [view.maxX, view.minY],
+                   [view.maxX, view.maxY], [view.minX, view.maxY]];
+    var maxR = diag;
+    for (i = 0; i < corners.length; i++)
+      maxR = Math.max(maxR, Math.hypot(corners[i][0] - cx, corners[i][1] - cy));
+    maxR = Math.min(5000, maxR + 100);
+
+    var bestAny = null, bestIn = null, rad, k, count, ang, res;
+    for (rad = 60; rad <= maxR; rad += 48) {
+      count = Math.max(12, Math.round(2 * Math.PI * rad / 48));
+      for (k = 0; k < count; k++) {
+        ang = -Math.PI / 2 + k * (2 * Math.PI / count);
+        res = test(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad);
+        if (!res) continue;
+        if (res.inView) { bestIn = res; break; }
+        if (!bestAny) bestAny = res;
+      }
+      if (bestIn) break;
+    }
+    if (bestIn) return bestIn;
+    if (bestAny) return bestAny;
+    return { x: cx - tw / 2, y: cy - th / 2, inView: false };
+  };
+  EKEditor.prototype.addTable = function (cx, cy) {
+    if (cx === undefined) cx = 300;
+    if (cy === undefined) cy = 220;
+    var names = {}, i, n = 1, name;
+    for (i = 0; i < this.rstate.tables.length; i++) names[this.rstate.tables[i].name] = 1;
+    do { name = "Tábla" + n; n++; } while (names[name]);
+    var t = {
+      id: this.uidR(), name: name, x: 0, y: 0,
+      fields: [
+        { id: this.uidR(), name: "id", type: "INT", pk: true, fk: false },
+        { id: this.uidR(), name: "név", type: "VARCHAR(100)", pk: false, fk: false },
+        { id: this.uidR(), name: "dátum", type: "DATE", pk: false, fk: false },
+        { id: this.uidR(), name: "leírás", type: "TEXT", pk: false, fk: false }
+      ]
+    };
+    var spot = this.findFreeSpotR(t, cx, cy);
+    t.x = fmt(spot.x); t.y = fmt(spot.y);
+    this.rstate.tables.push(t);
+    this.touch();
+    this.select({ kind: "rtable", id: t.id });
+    if (!spot.inView) this.fit();
+    this.editTable(t);
+    return t;
+  };
+  // a megnőtt tábla alatti táblákat lejjebb tolja, hogy ne fedjék egymást
+  EKEditor.prototype.pushTablesBelowR = function () {
+    var ts = this.rstate.tables, gap = 24, iter, i, j;
+    for (iter = 0; iter < 12; iter++) {
+      var moved = false;
+      var order = ts.slice().sort(function (a, b) { return a.y - b.y; });
+      for (i = 0; i < order.length; i++) {
+        for (j = i + 1; j < order.length; j++) {
+          var A = this.tableBox(order[i]), B = this.tableBox(order[j]);
+          if (A.minX < B.maxX + gap && A.maxX > B.minX - gap &&
+              A.minY < B.maxY + gap && A.maxY > B.minY - gap) {
+            var shift = A.maxY + gap - B.minY;
+            if (shift > 0.5) { order[j].y = fmt(order[j].y + shift); moved = true; }
+          }
+        }
+      }
+      if (!moved) break;
+    }
+  };
+  EKEditor.prototype.addFieldToSelected = function () {
+    var sel = this.rstate.selected;
+    var table = sel && sel.kind === "rtable" ? this.rtable(sel.id)
+              : sel && sel.kind === "rfield" ? this.rtable(sel.owner) : null;
+    if (!table) { this.flash("Előbb jelölj ki egy táblát."); return; }
+    var used = {}, n = 1, name;
+    table.fields.forEach(function (f) { used[f.name] = 1; });
+    do { name = "mező" + n; n++; } while (used[name]);
+    var f = { id: this.uidR(), name: name, type: "VARCHAR(100)", pk: false, fk: false };
+    table.fields.push(f);
+    this.pushTablesBelowR();
+    this.touch();
+    this.select({ kind: "rfield", id: f.id, owner: table.id });
+    var vb = this.viewBoundsR(), box = this.tableBox(table);
+    if (box.minX < vb.minX || box.maxX > vb.maxX || box.minY < vb.minY || box.maxY > vb.maxY)
+      this.fit();
+    setTimeout(function () { this.editField(table, f); }.bind(this), 0);
+  };
+  EKEditor.prototype.deleteSelectedR = function () {
+    var sel = this.rstate.selected, rs = this.rstate, i, j;
+    if (!sel) return;
+    if (sel.kind === "rtable") {
+      rs.tables = rs.tables.filter(function (t) { return t.id !== sel.id; });
+      rs.edges = rs.edges.filter(function (e) { return e.a !== sel.id && e.b !== sel.id; });
+      for (i = 0; i < rs.tables.length; i++) {
+        for (j = 0; j < rs.tables[i].fields.length; j++) {
+          var f = rs.tables[i].fields[j];
+          if (f.ref === sel.id) delete f.ref;
+        }
+      }
+    } else if (sel.kind === "rfield") {
+      var t = this.rtable(sel.owner);
+      if (t) t.fields = t.fields.filter(function (f) { return f.id !== sel.id; });
+    } else if (sel.kind === "redge") {
+      rs.edges = rs.edges.filter(function (e) { return e.id !== sel.id; });
+    }
+    this.touch();
+    this.select(null);
+  };
+  EKEditor.prototype.editTable = function (t) {
+    var w = this.tableWidth(t);
+    this.openOverlay(t.x + 6, t.y + 4, w - 12, R_HEAD - 8, t.name, function (val) {
+      t.name = (val || "").trim() || "Tábla";
+      this.touch(); this.render(); this.renderProps();
+    }.bind(this));
+  };
+  EKEditor.prototype.editField = function (table, f) {
+    var idx = table.fields.indexOf(f);
+    if (idx < 0) return;
+    var w = this.tableWidth(table);
+    var y = table.y + R_HEAD + idx * R_ROW;
+    this.openOverlay(table.x + 8, y + 2, w - 16, R_ROW - 4, f.name, function (val) {
+      f.name = (val || "").trim() || "mező";
+      this.touch(); this.render(); this.renderProps();
+    }.bind(this));
+  };
+  EKEditor.prototype.startDragR = function (ev, table) {
+    if (ev.button !== 0 || this.state.spaceDown) return;
+    if (this.rstate.mode === "link") { this.startLinkR(table, ev); return; }
+    ev.stopPropagation();
+    if (this.isDouble("rtable", table.id)) {
+      this.select({ kind: "rtable", id: table.id });
+      this.editTable(table);
+      return;
+    }
+    this.select({ kind: "rtable", id: table.id });
+    var p = this.toWorld(ev.clientX, ev.clientY);
+    this.rstate.drag = {
+      kind: "rmove", table: table,
+      dx: table.x - p.x, dy: table.y - p.y, moved: false
+    };
+    this.capture(ev);
+  };
+  EKEditor.prototype.startLinkR = function (table, ev) {
+    if (this.state.spaceDown) return;
+    ev.stopPropagation();
+    this.select({ kind: "rtable", id: table.id });
+    var w = this.tableWidth(table), h = this.tableHeight(table);
+    var cx = table.x + w / 2, cy = table.y + h / 2;
+    this.rstate.drag = {
+      kind: "rlink", a: table, sx: cx, sy: cy, x: cx, y: cy
+    };
+    this.capture(ev);
+  };
+
+  /* --- R-modell mentés / betöltés --- */
+  EKEditor.prototype.serializeR = function () {
+    var rs = this.rstate;
+    return {
+      version: 1,
+      tables: rs.tables,
+      edges: rs.edges,
+      nextId: rs.nextId
+    };
+  };
+  EKEditor.prototype.toJSONR = function () {
+    var out = this.serializeR();
+    out.theme = "light";
+    return out;
+  };
+  EKEditor.prototype.normalizeR = function (data) {
+    var rs = this.rstate, i, j;
+    data = data || {};
+    rs.tables = Array.isArray(data.tables) ? data.tables : [];
+    rs.edges = Array.isArray(data.edges) ? data.edges : [];
+    rs.selected = null;
+    rs.drag = null;
+    rs.nextId = data.nextId || 1;
+    for (i = 0; i < rs.tables.length; i++) {
+      var t = rs.tables[i];
+      if (!t.id) t.id = this.uidR();
+      if (!t.name) t.name = "Tábla";
+      if (typeof t.x !== "number") t.x = 80 + (i % 4) * 300;
+      if (typeof t.y !== "number") t.y = 80 + Math.floor(i / 4) * 220;
+      if (!Array.isArray(t.fields)) t.fields = [];
+      for (j = 0; j < t.fields.length; j++) {
+        var f = t.fields[j];
+        if (!f.id) f.id = this.uidR();
+        if (!f.name) f.name = "mező";
+        if (!f.type) f.type = "VARCHAR(100)";
+        f.pk = !!f.pk;
+        f.fk = !!f.fk;
+        if (!f.fk) delete f.ref;
+      }
+    }
+    for (i = 0; i < rs.edges.length; i++) {
+      var e = rs.edges[i];
+      if (!e.id) e.id = this.uidR();
+      if (!e.a || !e.b || e.a === e.b || !this.rtable(e.a) || !this.rtable(e.b)) {
+        rs.edges.splice(i, 1); i--; continue;
+      }
+      e.aCard = RCARDS.indexOf(e.aCard) >= 0 ? e.aCard : "1";
+      e.bCard = RCARDS.indexOf(e.bCard) >= 0 ? e.bCard : "\u221e";
+    }
+    for (i = 0; i < rs.tables.length; i++) {
+      for (j = 0; j < rs.tables[i].fields.length; j++) {
+        var ff = rs.tables[i].fields[j];
+        if (ff.ref && !this.rtable(ff.ref)) delete ff.ref;
+      }
+    }
+    var max = 0;
+    var scan = function (id) {
+      var n = parseInt(String(id || "").replace(/^[a-z]+/i, ""), 10);
+      if (!isNaN(n) && n > max) max = n;
+    };
+    for (i = 0; i < rs.tables.length; i++) {
+      scan(rs.tables[i].id);
+      for (j = 0; j < rs.tables[i].fields.length; j++) scan(rs.tables[i].fields[j].id);
+    }
+    for (i = 0; i < rs.edges.length; i++) scan(rs.edges[i].id);
+    if (rs.nextId <= max) rs.nextId = max + 1;
+  };
+  EKEditor.prototype.loadR = function (silent) {
+    try {
+      var raw = localStorage.getItem(STORE_R_KEY);
+      if (!raw) return false;
+      this.normalizeR(JSON.parse(raw));
+      return this.rstate.tables.length > 0 || this.rstate.edges.length > 0;
+    } catch (err) {
+      if (!silent) this.flash("A mentett R-modell sérült.");
+      return false;
+    }
+  };
+  EKEditor.prototype.seedR = function () {
+    var t1 = {
+      id: this.uidR(), name: "Hallgató", x: 80, y: 170,
+      fields: [
+        { id: this.uidR(), name: "id", type: "INT", pk: true, fk: false },
+        { id: this.uidR(), name: "név", type: "VARCHAR(100)", pk: false, fk: false },
+        { id: this.uidR(), name: "szak", type: "VARCHAR(80)", pk: false, fk: false },
+        { id: this.uidR(), name: "születési_dátum", type: "DATE", pk: false, fk: false }
+      ]
+    };
+    var t2 = {
+      id: this.uidR(), name: "Kurzus", x: 80, y: 410,
+      fields: [
+        { id: this.uidR(), name: "id", type: "INT", pk: true, fk: false },
+        { id: this.uidR(), name: "kód", type: "VARCHAR(20)", pk: false, fk: false },
+        { id: this.uidR(), name: "cím", type: "VARCHAR(120)", pk: false, fk: false },
+        { id: this.uidR(), name: "kredit", type: "INT", pk: false, fk: false }
+      ]
+    };
+    var t3 = {
+      id: this.uidR(), name: "Felvétel", x: 540, y: 280,
+      fields: [
+        { id: this.uidR(), name: "hallgato_id", type: "INT", pk: true, fk: true, ref: t1.id },
+        { id: this.uidR(), name: "kurzus_id", type: "INT", pk: true, fk: true, ref: t2.id },
+        { id: this.uidR(), name: "jegy", type: "INT", pk: false, fk: false },
+        { id: this.uidR(), name: "félév", type: "VARCHAR(10)", pk: false, fk: false }
+      ]
+    };
+    this.rstate.tables = [t1, t2, t3];
+    this.rstate.edges = [
+      { id: this.uidR(), a: t1.id, b: t3.id, aCard: "1", bCard: "\u221e" },
+      { id: this.uidR(), a: t2.id, b: t3.id, aCard: "1", bCard: "\u221e" }
+    ];
+    this.rstate.selected = null;
+  };
+
+  /* --- R-modell oldalsáv --- */
+  EKEditor.prototype.cardOptionsR = function (value) {
+    var v = RCARDS.indexOf(value) >= 0 ? value : "1";
+    return RCARDS.map(function (c) {
+      return '<option value="' + c + '"' + (c === v ? " selected" : "") + ">" + c + "</option>";
+    }).join("");
+  };
+  EKEditor.prototype.renderPropsR = function () {
+    var rs = this.rstate, box = this.props, sel = rs.selected;
+    if (!sel) {
+      box.innerHTML =
+        '<div class="hint">Nincs kijelölés.<br>Kattints táblára, mezőre vagy kapcsolatra.</div>' +
+        '<div class="file-row" style="margin-top:10px">' +
+        '<button data-act="rseed">Példa</button>' +
+        '<button data-act="rclear">Üres vászon</button></div>';
+      box.querySelector('[data-act="rseed"]').onclick = function () {
+        this.seedR(); this.touch(); this.select(null); this.fit();
+      }.bind(this);
+      box.querySelector('[data-act="rclear"]').onclick = function () {
+        if (!window.confirm("Biztosan törlöd a teljes R-modellt?")) return;
+        this.normalizeR({ tables: [], edges: [] });
+        this.touch(); this.select(null); this.render();
+      }.bind(this);
+      return;
+    }
+
+    if (sel.kind === "rtable") {
+      var t = this.rtable(sel.id);
+      if (!t) { this.select(null); return; }
+      var pkCount = t.fields.filter(function (f) { return f.pk; }).length;
+      box.innerHTML =
+        '<table>' +
+        '<tr><td>Tábla neve</td><td></td></tr>' +
+        '<tr><td colspan="2"><input data-f="tname" value="' + esc(t.name) + '"></td></tr>' +
+        '<tr><td>Mezők</td><td>' + t.fields.length + ' db</td></tr>' +
+        '<tr><td>Elsődleges kulcs</td><td>' + pkCount + ' db</td></tr>' +
+        '</table>' +
+        '<div class="hint" style="margin-top:8px">Relációs tábla: felül a név, alatta a mezők a típusukkal és a PK / FK jelöléssel.</div>' +
+        '<div class="file-row" style="margin-top:10px">' +
+        '<button data-act="add-field">+ Mező</button>' +
+        '<button data-act="del">Törlés</button></div>' +
+        '<div class="hint" style="margin-top:8px">A táblát a fejlécénél húzva mozgathatod. Kattints egy mezőre a szerkesztéshez.</div>';
+      var ti = box.querySelector('[data-f="tname"]');
+      ti.oninput = function () { t.name = ti.value; this.touch(); this.render(); }.bind(this);
+      ti.onchange = function () { this.renderProps(); }.bind(this);
+      box.querySelector('[data-act="add-field"]').onclick = this.addFieldToSelected.bind(this);
+      box.querySelector('[data-act="del"]').onclick = this.deleteSelected.bind(this);
+      return;
+    }
+
+    if (sel.kind === "rfield") {
+      var owner = this.rtable(sel.owner);
+      var f = owner && owner.fields.filter(function (x) { return x.id === sel.id; })[0];
+      if (!owner || !f) { this.select(null); return; }
+      var self = this, others = rs.tables.filter(function (x) { return x.id !== owner.id; });
+      var refOpts = '<option value="">– nincs –</option>' + others.map(function (x) {
+        return '<option value="' + esc(x.id) + '"' + (f.ref === x.id ? " selected" : "") + '>' +
+          esc(x.name) + '</option>';
+      }).join("");
+      box.innerHTML =
+        '<table>' +
+        '<tr><td>Mező neve</td><td></td></tr>' +
+        '<tr><td colspan="2"><input data-f="fname" value="' + esc(f.name) + '"></td></tr>' +
+        '<tr><td>Típus</td><td></td></tr>' +
+        '<tr><td colspan="2"><input data-f="ftype" list="ek-rtypes-' + this.id + '" value="' +
+          esc(f.type || "") + '" placeholder="pl. VARCHAR(100)"></td></tr>' +
+        '<tr><td>Elsődleges kulcs (PK)</td><td><input type="checkbox" data-f="fpk"' +
+          (f.pk ? " checked" : "") + '></td></tr>' +
+        '<tr><td>Idegen kulcs (FK)</td><td><input type="checkbox" data-f="ffk"' +
+          (f.fk ? " checked" : "") + '></td></tr>' +
+        (f.fk ? '<tr><td>Hivatkozott tábla</td><td><select data-f="fref">' + refOpts + '</select></td></tr>' : '') +
+        '<tr><td>Tábla</td><td>' + esc(owner.name) + '</td></tr>' +
+        '</table>' +
+        '<datalist id="ek-rtypes-' + this.id + '">' + RTYPES.map(function (x) {
+          return '<option value="' + x + '">';
+        }).join("") + '</datalist>' +
+        '<div class="hint" style="margin-top:8px">' +
+          (f.pk ? "Elsődleges kulcs: aláhúzott név és PK jelzés. " : "") +
+          (f.fk ? "Idegen kulcs: FK jelzés" +
+            (f.ref && this.rtable(f.ref) ? " (" + esc(this.rtable(f.ref).name) + ")" : "") + ". " : "") +
+          (!f.pk && !f.fk ? "Mező névvel és SQL típussal." : "") +
+        '</div>' +
+        '<div class="file-row" style="margin-top:10px"><button data-act="del">Törlés</button></div>';
+      var fn = box.querySelector('[data-f="fname"]');
+      fn.oninput = function () { f.name = fn.value; this.touch(); this.render(); }.bind(this);
+      fn.onchange = function () { this.renderProps(); }.bind(this);
+      var ft = box.querySelector('[data-f="ftype"]');
+      ft.oninput = function () { f.type = ft.value; this.touch(); this.render(); }.bind(this);
+      ft.onchange = function () { this.renderProps(); }.bind(this);
+      box.querySelector('[data-f="fpk"]').onchange = function (ev) {
+        f.pk = ev.target.checked; this.touch(); this.render(); this.renderProps();
+      }.bind(this);
+      box.querySelector('[data-f="ffk"]').onchange = function (ev) {
+        f.fk = ev.target.checked;
+        if (!f.fk) delete f.ref;
+        this.touch(); this.render(); this.renderProps();
+      }.bind(this);
+      var fr = box.querySelector('[data-f="fref"]');
+      if (fr) fr.onchange = function (ev) {
+        if (ev.target.value) f.ref = ev.target.value; else delete f.ref;
+        this.touch(); this.render(); this.renderProps();
+      }.bind(this);
+      box.querySelector('[data-act="del"]').onclick = this.deleteSelected.bind(this);
+      return;
+    }
+
+    if (sel.kind === "redge") {
+      var ed = this.redge(sel.id);
+      if (!ed) { this.select(null); return; }
+      var ta = this.rtable(ed.a), tb = this.rtable(ed.b);
+      var rowHtml = "";
+      var selfE = this;
+      [["a", "A", ta, ed.aCard], ["b", "B", tb, ed.bCard]].forEach(function (it) {
+        rowHtml +=
+          '<div class="endrow">' +
+            '<span class="endtag">' + it[1] + '</span>' +
+            '<span class="endname">' + esc(it[2] ? it[2].name : "?") + '</span>' +
+            '<select data-f="' + it[0] + 'Card" title="Számosság">' +
+              selfE.cardOptionsR(it[3]) + '</select>' +
+          '</div>';
+      });
+      box.innerHTML =
+        '<div class="hint" style="margin:0 0 2px"><span class="typetag">' +
+          esc(ed.aCard) + ' : ' + esc(ed.bCard) + '</span> · két tábla kapcsolata</div>' +
+        '<div class="ends">' + rowHtml + '</div>' +
+        '<div class="dirbox" style="margin-top:10px">' +
+        '<div class="dirends"><span>' + esc(ta ? ta.name : "?") + '</span><b>' +
+          esc(ed.aCard + ' : ' + ed.bCard) + '</b><span>' +
+          esc(tb ? tb.name : "?") + '</span></div>' +
+        '<button data-act="swap">Irány megfordítása</button></div>' +
+        '<div class="hint" style="margin-top:8px">A vonalon lévő 1 / ∞ jelre kattintva is váltható a számosság. ' +
+          'Az 1 : ∞ azt jelenti, hogy az egyik tábla egy sorához a másik táblában több sor tartozhat (idegen kulcs).</div>' +
+        '<div class="file-row" style="margin-top:10px"><button data-act="del">Törlés</button></div>';
+      var selfC = this;
+      ["a", "b"].forEach(function (k) {
+        var sw = box.querySelector('[data-f="' + k + 'Card"]');
+        sw.onchange = function (ev) {
+          ed[k + "Card"] = ev.target.value;
+          selfC.touch(); selfC.render(); selfC.renderProps();
+        };
+      });
+      box.querySelector('[data-act="swap"]').onclick = function () {
+        var t = ed.a; ed.a = ed.b; ed.b = t;
+        t = ed.aCard; ed.aCard = ed.bCard; ed.bCard = t;
+        this.touch(); this.render(); this.renderProps();
+      }.bind(this);
+      box.querySelector('[data-act="del"]').onclick = this.deleteSelected.bind(this);
+    }
+  };
+
+  /* --- R-modell kép-export (mindig világos) --- */
+  EKEditor.prototype.svgExportR = function () {
+    var b = this.boundsR();
+    if (!b) return null;
+    var pad = 36;
+    var w = Math.max(40, b.maxX - b.minX + pad * 2);
+    var h = Math.max(40, b.maxY - b.minY + pad * 2);
+    var clone = this.world.cloneNode(true);
+    clone.removeAttribute("transform");
+    var grid = clone.querySelector('rect[fill^="url("]');
+    if (grid) grid.remove();
+    var hits = clone.querySelectorAll(".hit"), i;
+    for (i = 0; i < hits.length; i++) hits[i].remove();
+    var sels = clone.querySelectorAll(".sel");
+    for (i = 0; i < sels.length; i++) sels[i].classList.remove("sel");
+    var inner = clone.innerHTML;
+    var css = [
+      'rect.ek-bg{fill:#ffffff}',
+      'text{font-family:"Segoe UI",system-ui,sans-serif}',
+      '.rtable-box{fill:#ffffff;stroke:#2f5d7f;stroke-width:1.8}',
+      '.rtable-head{fill:#dbe9f4;stroke:#2f5d7f;stroke-width:1.8}',
+      '.rtable-title{fill:#16202b;font-weight:700;font-size:13px;text-anchor:middle;dominant-baseline:middle}',
+      '.rrow-line{stroke:#d3dce7;stroke-width:1}',
+      '.rfield-bg{fill:transparent}',
+      '.rfield-name{fill:#16202b;font-size:12px;text-anchor:start;dominant-baseline:middle}',
+      '.rfield.pk .rfield-name{fill:#a35c00;font-weight:600;text-decoration:underline}',
+      '.rfield-type{fill:#58708a;font-size:11px;text-anchor:end;dominant-baseline:middle}',
+      '.rbadge rect{stroke-width:1}',
+      '.rbadge text{font-size:8.5px;font-weight:700;text-anchor:middle;dominant-baseline:middle}',
+      '.rbadge.pk rect{fill:#fff3e0;stroke:#a35c00}',
+      '.rbadge.pk text{fill:#a35c00}',
+      '.rbadge.fk rect{fill:#e6f6ec;stroke:#1e7f4f}',
+      '.rbadge.fk text{fill:#1e7f4f}',
+      '.redge-line{stroke:#4a7396;stroke-width:2;fill:none}',
+      '.rcard-lbl{fill:#16202b;font-size:15px;font-weight:700;text-anchor:middle;' +
+        'dominant-baseline:middle;paint-order:stroke;stroke:#ffffff;stroke-width:5px;' +
+        'stroke-linejoin:round}',
+      '.hit{fill:none;stroke:none}'
+    ].join('\n');
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + Math.round(w) +
+      '" height="' + Math.round(h) + '" viewBox="0 0 ' + Math.round(w) + ' ' +
+      Math.round(h) + '">' +
+      '<style>' + css + '</style>' +
+      '<rect class="ek-bg" x="0" y="0" width="100%" height="100%"/>' +
+      '<g transform="translate(' + fmt(pad - b.minX) + ',' + fmt(pad - b.minY) + ')">' +
+        inner +
+      '</g></svg>';
+  };
+
   EKEditor.prototype.download = function () {
-    var blob = new Blob([JSON.stringify(this.toJSON(), null, 2)], { type: "application/json" });
+    var isR = this.view === "r";
+    var data = isR ? this.toJSONR() : this.toJSON();
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
     a.href = url;
-    a.download = "ek-modell.json";
+    a.download = isR ? "r-modell.json" : "ek-modell.json";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -2240,6 +3199,7 @@
   /* ------------------------------------------------------------------ */
   // A vászon tartalmát önálló, világos SVG-vé alakítja – feladatlapba illesztéshez.
   EKEditor.prototype.svgExport = function () {
+    if (this.view === "r") return this.svgExportR();
     var b = this.bounds();
     if (!b) return null;
     var pad = 36;
@@ -2299,7 +3259,7 @@
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
     a.href = url;
-    a.download = "ek-modell.svg";
+    a.download = this.view === "r" ? "r-modell.svg" : "ek-modell.svg";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -2310,7 +3270,9 @@
   EKEditor.prototype.downloadPNG = function () {
     var svg = this.svgExport();
     if (!svg) return;
-    var b = this.bounds(), pad = 36;
+    var b = this.view === "r" ? this.boundsR() : this.bounds(), pad = 36;
+    if (!b) return;
+    var fname = this.view === "r" ? "r-modell.png" : "ek-modell.png";
     var k = 2;
     var w = Math.round((b.maxX - b.minX + pad * 2) * k);
     var h = Math.round((b.maxY - b.minY + pad * 2) * k);
@@ -2327,7 +3289,7 @@
         if (!blob) return;
         var u = URL.createObjectURL(blob);
         var a = document.createElement("a");
-        a.href = u; a.download = "ek-modell.png";
+        a.href = u; a.download = fname;
         document.body.appendChild(a); a.click(); document.body.removeChild(a);
         setTimeout(function () { URL.revokeObjectURL(u); }, 1000);
       }, "image/png");
@@ -2340,7 +3302,18 @@
     var reader = new FileReader();
     reader.onload = function () {
       try {
-        this.normalize(JSON.parse(String(reader.result)));
+        var data = JSON.parse(String(reader.result));
+        // a fájl tartalma dönti el, melyik vászonra való
+        if (data && Array.isArray(data.tables) && !Array.isArray(data.entities)) {
+          if (this.view !== "r") this.setView("r");
+          this.normalizeR(data);
+        } else if (data && Array.isArray(data.entities)) {
+          if (this.view !== "ek") this.setView("ek");
+          this.normalize(data);
+        } else {
+          this.flash("Nem érvényes JSON fájl.");
+          return;
+        }
         this.touch();
         this.select(null);
         this.fit();
@@ -2355,6 +3328,7 @@
   /* oldalsáv                                                           */
   /* ------------------------------------------------------------------ */
   EKEditor.prototype.renderProps = function () {
+    if (this.view === "r") { this.renderPropsR(); return; }
     var s = this.state, box = this.props, sel = s.selected;
     if (!sel) {
       box.innerHTML =
@@ -2594,7 +3568,8 @@
   };
 
   EKEditor.prototype.renderLegend = function () {
-    this.legend.innerHTML = LEGEND.map(function (it) {
+    var list = this.view === "r" ? R_LEGEND : LEGEND;
+    this.legend.innerHTML = list.map(function (it) {
       return '<div data-tip="' + it.key + '">' +
         '<svg class="lico" viewBox="0 0 22 21" aria-hidden="true">' +
           '<g fill="none" stroke-width="1.5">' + it.icon + '</g>' +
@@ -2656,14 +3631,22 @@
       var btn = ev.target.closest("[data-act]");
       if (!btn) return;
       var act = btn.getAttribute("data-act");
-      if (act === "add-entity") {
+      if (act === "view-toggle") {
+        self.setView(self.view === "r" ? "ek" : "r");
+      } else if (act === "add-entity") {
         var r = self.svg.getBoundingClientRect();
         var p = self.toWorld(r.left + r.width / 2, r.top + r.height / 2);
         self.addEntity(p.x, p.y);
       } else if (act === "add-attr") {
         self.addAttrToSelected();
+      } else if (act === "add-table") {
+        var rt = self.svg.getBoundingClientRect();
+        var pt = self.toWorld(rt.left + rt.width / 2, rt.top + rt.height / 2);
+        self.addTable(pt.x, pt.y);
+      } else if (act === "add-field") {
+        self.addFieldToSelected();
       } else if (act === "link") {
-        self.setMode(self.state.mode === "link" ? "select" : "link");
+        self.setMode(self.viewState().mode === "link" ? "select" : "link");
       } else if (act === "zoom-in") {
         self.zoomCenter(1.15);
       } else if (act === "zoom-out") {
@@ -2673,8 +3656,11 @@
       } else if (act === "save") {
         self.touch(); self.flash("Mentve a böngészőbe.");
       } else if (act === "load") {
-        if (self.load(false)) { self.select(null); self.fit(); self.flash("Betöltve."); }
-        else self.flash("Nincs mentett modell ebben a böngészőben.");
+        var loaded = self.view === "r" ? self.loadR(false) : self.load(false);
+        if (loaded) { self.select(null); self.fit(); self.flash("Betöltve."); }
+        else self.flash(self.view === "r"
+          ? "Nincs mentett R-modell ebben a böngészőben."
+          : "Nincs mentett modell ebben a böngészőben.");
       } else if (act === "download") {
         self.download();
       } else if (act === "export-svg") {
@@ -2744,6 +3730,7 @@
   /* indítás                                                             */
   /* ------------------------------------------------------------------ */
   EKEditor.prototype.init = function () {
+    this.renderHints();
     this.renderProps();
     this.renderLegend();
     this.render();

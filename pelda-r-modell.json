@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "theme": "light",
+  "tables": [
+    {
+      "id": "r1", "name": "Hallgató", "x": 80, "y": 170,
+      "fields": [
+        { "id": "r11", "name": "id", "type": "INT", "pk": true, "fk": false },
+        { "id": "r12", "name": "név", "type": "VARCHAR(100)", "pk": false, "fk": false },
+        { "id": "r13", "name": "szak", "type": "VARCHAR(80)", "pk": false, "fk": false },
+        { "id": "r14", "name": "születési_dátum", "type": "DATE", "pk": false, "fk": false }
+      ]
+    },
+    {
+      "id": "r2", "name": "Kurzus", "x": 80, "y": 410,
+      "fields": [
+        { "id": "r21", "name": "id", "type": "INT", "pk": true, "fk": false },
+        { "id": "r22", "name": "kód", "type": "VARCHAR(20)", "pk": false, "fk": false },
+        { "id": "r23", "name": "cím", "type": "VARCHAR(120)", "pk": false, "fk": false },
+        { "id": "r24", "name": "kredit", "type": "INT", "pk": false, "fk": false }
+      ]
+    },
+    {
+      "id": "r3", "name": "Felvétel", "x": 540, "y": 280,
+      "fields": [
+        { "id": "r31", "name": "hallgato_id", "type": "INT", "pk": true, "fk": true, "ref": "r1" },
+        { "id": "r32", "name": "kurzus_id", "type": "INT", "pk": true, "fk": true, "ref": "r2" },
+        { "id": "r33", "name": "jegy", "type": "INT", "pk": false, "fk": false },
+        { "id": "r34", "name": "félév", "type": "VARCHAR(10)", "pk": false, "fk": false }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "r4", "a": "r1", "b": "r3", "aCard": "1", "bCard": "∞" },
+    { "id": "r5", "a": "r2", "b": "r3", "aCard": "1", "bCard": "∞" }
+  ],
+  "nextId": 6
+}

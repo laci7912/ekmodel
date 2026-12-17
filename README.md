@@ -1,7 +1,9 @@
-# EK-modell szerkesztő modul
+# EK / R adatmodell szerkesztő modul
 
-Beágyazható egyed-kapcsolat (EK / ER) diagram szerkesztő. Egy HTML-oldalba
-illeszthető, build nélkül, internet nélkül is fut (`file://` alól is).
+Beágyazható egyed-kapcsolat (EK / ER) és relációs (R) adatmodell szerkesztő.
+A bal felső **címre kattintva** váltasz a két vászon között: `EK-vászon` ⇄
+`R-vászon`. Egy HTML-oldalba illeszthető, build nélkül, internet nélkül is fut
+(`file://` alól is).
 
 ## Fájlok
 
@@ -12,6 +14,7 @@ illeszthető, build nélkül, internet nélkül is fut (`file://` alól is).
 | `ek-editor.css` | A szerkesztő stílusai | igen |
 | `pelda-beagyazas.html` | Példa: hogyan ágyazd be más oldalba | igen (opcionális) |
 | `pelda-ek-modell.json` | Mintamodell (gyenge egyed, többértékű és származtatott attribútum, azonosító kapcsolat, teljes részvétel, háromágú kapcsolat) | igen (opcionális) |
+| `pelda-r-modell.json` | Relációs mintamodell (3 tábla, PK/FK, 1 : ∞ kapcsolatok) az R-vászonhoz | igen (opcionális) |
 | `elonezet.svg.html` | Statikus jelöléslap, nem kell JS hozzá | opcionális |
 | `EK-modul-terv.md` | Tervezési dokumentum | opcionális |
 | `__test.html` | Automatikus önteszt (fejlesztéshez) | nem kell |
@@ -55,6 +58,90 @@ nincs más teendő.
 - A **főmenüben** nincs külön *Törlés* és *Elrendezés* gomb (a törlés az
   oldalsávon és a Delete billentyűvel érhető el; az automatikus elrendezés
   programozottan az `arrange()` metódussal hívható).
+
+## R-vászon (relációs adatmodell)
+
+A bal felső cím (`EK-vászon ⇄`) kattintására egy másik, **alapból üres**
+vászonra váltasz, ahol relációs adatmodellt szerkeszthetsz. Az EK-vászon és az
+R-vászon **külön modell**, külön mentéssel és külön nagyítással; a váltás
+egyik modellt sem módosítja.
+
+### Táblák és mezők
+
+- **+ Tábla** gomb (vagy dupla kattintás a vászonra): egyetlen kattintásra
+  létrejön egy tábla **négy mezővel** (`id` INT – PK, `név` VARCHAR(100),
+  `dátum` DATE, `leírás` TEXT). A név azonnal átírható; Enterrel vagy
+  kattintással jóváhagyod.
+- Az új tábla nem kerül meglévő tábla fölé: a kért pont körül a legközelebbi
+  szabad helyre kerül; ha kell, a nézet kicsinyít, hogy kiférjen.
+- **+ Mező** gomb (vagy az oldalsávon a táblánál / mezőnél): új mezőt ad a
+  kijelölt táblához (`mező1`, `VARCHAR(100)`). Ha a tábla megnő, az alatta lévő
+  táblák lejjebb csúsznak, hogy ne fedjék egymást.
+- A táblát a **fejlécénél húzva** mozgathatod. Dupla kattintás a fejlécre vagy
+  egy mezőre: helyben átnevezés.
+- Mező kijelölése után az oldalsávon: **mezőnév**, **típus** (SQL típusok
+  listájával, de bármi beírható), **Elsődleges kulcs (PK)**, **Idegen kulcs
+  (FK)** és FK esetén a **hivatkozott tábla**.
+- A vásznon a tábla fejlécében a neve, a soraiban a mező neve és jobbra a
+  típusa látszik. A **PK** mező neve aláhúzott és borostyán színű `PK` jelzést
+  kap; az **FK** mező zöld `FK` jelzést. A mező törölhető a Delete billentyűvel
+  vagy az oldalsáv *Törlés* gombjával.
+
+### Kapcsolatok (1 : ∞)
+
+- **Kapcsolat** gomb → zöld fogópontok a táblák fejlécében; húzd az egyik
+  táblából a másikba. Létrejön a kapcsolat **1 : ∞** számossággal (az egyik
+  végén `1`, a másikon `∞`).
+- A vonalon lévő **1 / ∞ jelre kattintva** váltható a számosság; a kijelölt
+  kapcsolat oldalsávján szintén beállítható mindkét vég, az **„Irány
+  megfordítása”** gomb pedig felcseréli a két táblát és a hozzájuk tartozó
+  számosságokat.
+- A tábla törlésekor a hozzá tartozó kapcsolatok és a rá mutató FK
+  hivatkozások is törlődnek.
+- Több párhuzamos kapcsolat esetén a vonalak egymás mellett futnak.
+
+### Menü, mentés, export
+
+- Az R-vásznon a főmenü `+ Tábla`, `+ Mező` és `Kapcsolat` gombot mutat;
+  ugyanaz a nagyítás, téma, mentés/betöltés, letöltés, fájl, SVG és PNG működik,
+  mint az EK-vásznon.
+- Az R-modell a böngészőben külön kulcson marad (`ek-editor-r-v1`), így nem
+  írja felül az EK-modellt. A *Betöltés* / *Mentés* / *Letöltés* / *Fájl*
+  mindig az aktuális vászon modelljére vonatkozik. A *Fájl* a tartalom alapján
+  felismeri, hogy EK- vagy R-modellt tölt be, és a megfelelő vászonra vált.
+- Az **SVG / PNG export** itt is mindig világos hátterű képet ad.
+- Kijelölés nélkül az oldalsávon **Példa** (3 táblás minta) és **Üres vászon**
+  gomb érhető el.
+
+### R-modell adatformátum
+
+```json
+{
+  "version": 1,
+  "theme": "light",
+  "tables": [
+    { "id": "r1", "name": "Hallgató", "x": 80, "y": 170,
+      "fields": [
+        { "id": "r11", "name": "id", "type": "INT", "pk": true, "fk": false },
+        { "id": "r12", "name": "név", "type": "VARCHAR(100)", "pk": false, "fk": false }
+      ] },
+    { "id": "r2", "name": "Felvétel", "x": 540, "y": 280,
+      "fields": [
+        { "id": "r21", "name": "hallgato_id", "type": "INT", "pk": true, "fk": true, "ref": "r1" }
+      ] }
+  ],
+  "edges": [
+    { "id": "r3", "a": "r1", "b": "r2", "aCard": "1", "bCard": "∞" }
+  ],
+  "nextId": 4
+}
+```
+
+- `x`, `y`: a tábla bal felső sarka világkoordinátán
+- `fields[].pk` / `fields[].fk`: PK / FK jelzés; `ref` (csak FK-nál): a
+  hivatkozott tábla azonosítója
+- `edges[].aCard` / `bCard`: `"1"` vagy `"∞"` (1 : ∞ kapcsolat)
+- A `pelda-r-modell.json` fájl betölthető a *Fájl* gombbal.
 
 ## Megjelenítés
 
@@ -194,6 +281,17 @@ ed.addThird(id);       // harmadik egyed a kijelölt kapcsolathoz
 ed.setMode("link");    // kapcsolatrajzoló mód
 ed.arrange();          // arányos, átfedés- és metszésmentes elrendezés + illesztés
 ed.layoutScore();      // az aktuális elrendezés mérőszáma (metszés, átfedés, hossz)
+
+// R-vászon
+ed.setView("r");       // váltás R-vászonra ("r") vagy vissza ("ek")
+ed.setView("ek");
+ed.addTable(x, y);     // új tábla négy mezővel világkoordinátán
+ed.addFieldToSelected(); // új mező a kijelölt táblába
+ed.seedR();            // 3 táblás példa betöltése
+ed.serializeR();       // R-modell objektumként
+ed.toJSONR();          // R export: ugyanaz, mindig theme: "light"
+ed.normalizeR(data);   // R-modell betöltése
+ed.loadR();            // mentett R-modell betöltése a localStorage-ból
 ```
 
 Saját esemény például így köthető ki:
@@ -216,6 +314,8 @@ ed.touch = function () {
 
 - Undo/redo
 - Több vászon (diasor) és előadás mód
+- R-vászon: SQL DDL generálás a táblákból és a kapcsolatokból, többféle
+  számosság (1:1, N:M) feloldó táblával
 - Export: Mermaid `erDiagram`, SQL DDL, draw.io XML
 - ISA (általánosítás), asszociatív entitás
 - Kapcsolat-útvonalvezetés nyilakkal, kézi attribútum-pozíció
