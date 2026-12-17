@@ -565,14 +565,14 @@
       if (amode === "both") this.drawArrow(g, spokes[0]);
     }
 
-    // kapcsolat neve: a gyémánt mellé, szabad helyre
+    // kapcsolat neve: a gyémánt belsejében, vízszintesen, középre igazítva
+    // (mint az entitás neve a téglalapban); hosszú név esetén zsugorodik
     if (e.name) {
-      var pnx = nary ? 0 : -Math.sin(spokes[0].ang);
-      var pny = nary ? -1 : Math.cos(spokes[0].ang);
-      var spot = this.labelSpot(cx, cy, pnx, pny, spokes, e.name);
-      mk("text", {
-        class: "rel-name", x: spot.x, y: spot.y
-      }, g).textContent = e.name;
+      var rt = mk("text", {
+        class: "rel-name", x: cx, y: cy
+      }, g);
+      rt.textContent = e.name;
+      this.fitRelName(rt, e.name, !!e.identifying);
     }
 
     // teljes részvétel: kattintható sáv a dupla vonal fölött
@@ -715,84 +715,40 @@
     }, g);
   };
 
-  // A kapcsolat nevének helye: az első olyan pont, ahol a szöveg nem takar
-  // entitást, attribútumot, gyémántot vagy kapcsolatvonalat.
-  EKEditor.prototype.labelSpot = function (mx, my, nx, ny, spokes, text) {
-    var hw = Math.max(18, String(text || "").length * 3.3) + 6;
-    var hh = 12, i, j;
-    var boxes = [{ x: mx, y: my, rx: 38, ry: 38 }];
-    var segs = [];
-    for (i = 0; i < this.state.entities.length; i++) {
-      var en = this.state.entities[i];
-      boxes.push({ x: en.x, y: en.y,
-        rx: this.entWidth(en) / 2 + 6, ry: BASE_H / 2 + 6 });
-      var lay = this.attrLayout(en);
-      for (j = 0; j < lay.length; j++)
-        boxes.push({ x: lay[j].x, y: lay[j].y,
-          rx: lay[j].rx + 6, ry: lay[j].ry + 6 });
+  // A kapcsolat nevének a gyémántba igazítása. A szöveg a rombusz közepén,
+  // vízszintesen áll; a beírt körhöz méretezzük, hogy bármilyen állásban
+  // (és azonosító kapcsolat belső gyémántjában is) elférjen. Ha hosszú,
+  // a betűmérete csökken, végső esetben „…”-ra rövidül.
+  EKEditor.prototype.fitRelName = function (t, text, identifying) {
+    var R = identifying ? 25 : 34;
+    var safe = R / Math.SQRT2 * 0.92;
+    var fs = 12, minFs = 7.5;
+    function allow(f) {
+      var hh = f * 0.66;   // a betű befoglaló magasságának fele (származékkal)
+      return 2 * Math.sqrt(Math.max(1, safe * safe - hh * hh));
     }
-
-    // az összes kapcsolat összes ága (nem csak a sajátjáé)
-    for (i = 0; i < this.state.edges.length; i++) {
-      var ed = this.state.edges[i];
-      var ends = this.edgeEnds(ed), pts = [];
-      for (j = 0; j < ends.length; j++) {
-        var ep = this.ent(ends[j].id);
-        if (ep) pts.push(ep);
-      }
-      if (pts.length < 2) continue;
-      var ec = this.edgeCenter(ed);
-      boxes.push({ x: ec.x, y: ec.y, rx: 38, ry: 38 });
-      for (j = 0; j < pts.length; j++) {
-        var dx = pts[j].x - ec.x, dy = pts[j].y - ec.y;
-        var len = Math.hypot(dx, dy) || 1;
-        var to = this.boxExit(pts[j], -dx / len, -dy / len);
-        segs.push({ x1: ec.x, y1: ec.y, x2: to.x, y2: to.y });
-      }
+    function measure() {
+      try { return t.getComputedTextLength(); } catch (e) { return 0; }
     }
-
-    function segDist(px, py, s) {
-      var vx = s.x2 - s.x1, vy = s.y2 - s.y1;
-      var L2 = vx * vx + vy * vy;
-      if (!L2) return Math.hypot(px - s.x1, py - s.y1);
-      var t = ((px - s.x1) * vx + (py - s.y1) * vy) / L2;
-      t = Math.max(0, Math.min(1, t));
-      return Math.hypot(px - (s.x1 + vx * t), py - (s.y1 + vy * t));
+    function setSize(f) {
+      t.style.fontSize = f + "px";
+      var len = measure();
+      return len || String(t.textContent).length * f * 0.6;
     }
-
-    function free(cx, cy) {
-      for (var b = 0; b < boxes.length; b++) {
-        var o = boxes[b];
-        if (Math.abs(cx - o.x) < o.rx + hw && Math.abs(cy - o.y) < o.ry + hh)
-          return false;
-      }
-      for (b = 0; b < segs.length; b++) {
-        if (segDist(cx, cy, segs[b]) < hh + 5) return false;
-      }
-      // a számosság-címkék helye is maradjon szabad
-      if (spokes) {
-        for (b = 0; b < spokes.length; b++) {
-          var s = spokes[b];
-          var mxx = (s.from.x + s.to.x) / 2, myy = (s.from.y + s.to.y) / 2;
-          if (Math.hypot(cx - mxx, cy - myy) < hw + 12) return false;
-        }
-      }
-      return true;
+    var len = setSize(fs);
+    while (fs > minFs && len > allow(fs)) {
+      fs = Math.max(minFs, fs - 0.5);
+      len = setSize(fs);
     }
-
-    // először a vonalra merőleges irányok, aztán körben
-    var dirs = [{ ux: nx, uy: ny }, { ux: -nx, uy: -ny }];
-    for (var k = 0; k < 16; k++) {
-      var th = k * Math.PI / 8;
-      dirs.push({ ux: Math.cos(th), uy: Math.sin(th) });
-    }
-    for (var d = 46; d <= 220; d += 10) {
-      for (var q = 0; q < dirs.length; q++) {
-        var x = mx + dirs[q].ux * d, y = my + dirs[q].uy * d;
-        if (free(x, y)) return { x: x, y: y };
+    if (len > allow(fs)) {
+      var s = String(text);
+      while (s.length > 1) {
+        s = s.slice(0, -1);
+        t.textContent = s + "…";
+        len = measure() || t.textContent.length * fs * 0.6;
+        if (len <= allow(fs)) break;
       }
     }
-    return { x: mx + nx * 62, y: my + ny * 62 };
   };
 
   // a doboz azon pontja, ahol a (ux,uy) irányú félegyenes kilép
@@ -2319,7 +2275,7 @@
       '.part-line{stroke:#4a7396;stroke-width:2;fill:none}',
       '.rel-box{fill:#ffffff;stroke:#2f5d7f;stroke-width:2}',
       '.rel-inner{fill:none;stroke:#2f5d7f;stroke-width:1.6}',
-      '.rel-name{fill:#58708a;font-size:11px;text-anchor:middle;dominant-baseline:middle}',
+      '.rel-name{fill:#16202b;font-weight:600;font-size:12px;text-anchor:middle;dominant-baseline:middle}',
       '.arrow-head{fill:#0b74b8}',
       '.card-lbl{fill:#16202b;font-size:12px;font-weight:600;text-anchor:middle;' +
         'dominant-baseline:middle;paint-order:stroke;stroke:#ffffff;stroke-width:5px;' +

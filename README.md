@@ -79,15 +79,15 @@ nincs más teendő.
   buborék jelenik meg a jelentéssel (pl. „Teljes részvétel – minden példánynak
   részt kell vennie a kapcsolatban. Dupla vonal.").
 - A **jelmagyarázat** az oldalsávon, a vásznon használt mini-SVG ikonokkal.
-- A kapcsolat **gyémántja üres**; a **nyilak a csatlakozó vonal végén** vannak,
+- A kapcsolat **neve a gyémánt belsejében**, középre igazítva jelenik meg (mint
+  az entitás neve a téglalapban); hosszú név esetén a betűméret csökken, végső
+  esetben „…”-ra rövidül, hogy elférjen. A **nyilak a csatlakozó vonal végén** vannak,
   ott ahol az entitás dobozához érnek. A nyilakat a kijelölt kapcsolat
   oldalsávján lehet beállítani: `Nincs nyíl` / `Egyirányú` /
   `Mindkét irányba`. **Automatikus nyíl nincs** – a számosság (pl. 1:N vagy
   N:M) önmagában nem tesz fel nyilat, azt mindig a felhasználó állítja.
 - A **teljes részvétel** a kapcsolatvonal megduplázásával jelenik meg azon az
   oldalon, ahol be van állítva.
-- A **kapcsolat neve** automatikusan olyan helyre kerül, ahol nem takar
-  entitást, attribútumot, másik kapcsolatot vagy vonalat.
 - Az **1 / N / M számosság** a vonalon ül, kattintással váltható (1 → N → M).
 - Az irány az oldalsáv **„Irány megfordítása”** gombjával cserélhető – a nyíl
   a másik végére kerül, a számosságok és a részvétel is helyet cserélnek.

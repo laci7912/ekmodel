@@ -94,8 +94,9 @@
 .ek-app .edge-line{stroke:var(--edge); stroke-width:2; fill:none}
 .ek-app .rel-box{fill:var(--rel-fill); stroke:var(--rel-stroke); stroke-width:2}
 .ek-app .rel-inner{fill:none; stroke:var(--rel-stroke); stroke-width:1.6}
-.ek-app .rel-name{fill:var(--muted); font-size:11px; text-anchor:middle;
-                  dominant-baseline:middle; pointer-events:none}
+.ek-app .rel-name{fill:var(--ent-ink); font-weight:600; font-size:12px;
+                  text-anchor:middle; dominant-baseline:middle;
+                  pointer-events:none}
 .ek-app .arrow-head{fill:var(--arrow)}
 
 /* gyenge egyed: dupla téglalap */
