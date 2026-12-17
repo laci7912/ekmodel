@@ -2938,6 +2938,83 @@
   EKEditor.prototype.rEnforceAllPk = function () {
     for (var i = 0; i < this.rstate.edges.length; i++) this.rEnforcePkOne(this.rstate.edges[i]);
   };
+  // ha az egyik fél már nem PK, a korábban PK–PK miatt 1 : 1-re állított él
+  // 1 : ∞ lesz (a megmaradó PK oldal az „egy”, a másik a „több”)
+  EKEditor.prototype.rRelaxPkOne = function (e) {
+    if (e.aCard !== "1" || e.bCard !== "1") return e;
+    var fa = this.rFieldOf(this.rtable(e.a), e.aField);
+    var fb = this.rFieldOf(this.rtable(e.b), e.bField);
+    if (!fa || !fb) return e;
+    if (fa.pk && !fb.pk) { e.aCard = "1"; e.bCard = "\u221e"; }
+    else if (!fa.pk && fb.pk) { e.aCard = "\u221e"; e.bCard = "1"; }
+    return e;
+  };
+  // PK jelölés megváltozása után: PK–PK → 1 : 1, a többinél a korábbi kényszer feloldása
+  EKEditor.prototype.rPkChanged = function () {
+    for (var i = 0; i < this.rstate.edges.length; i++) {
+      this.rEnforcePkOne(this.rstate.edges[i]);
+      this.rRelaxPkOne(this.rstate.edges[i]);
+    }
+  };
+  EKEditor.prototype.rEdgeBetween = function (ta, fa, tb, fb) {
+    var es = this.rstate.edges, i, e;
+    for (i = 0; i < es.length; i++) {
+      e = es[i];
+      if (e.a === ta.id && e.aField === fa.id && e.b === tb.id && e.bField === fb.id) return e;
+      if (e.a === tb.id && e.aField === fb.id && e.b === ta.id && e.bField === fa.id) return e;
+    }
+    return null;
+  };
+  EKEditor.prototype.rRemoveEdgeBetween = function (ta, fa, tb, fb) {
+    var es = this.rstate.edges, out = [], i, e, removed = false, sel = this.rstate.selected;
+    for (i = 0; i < es.length; i++) {
+      e = es[i];
+      if ((e.a === ta.id && e.aField === fa.id && e.b === tb.id && e.bField === fb.id) ||
+          (e.a === tb.id && e.aField === fb.id && e.b === ta.id && e.bField === fa.id)) {
+        removed = true; continue;
+      }
+      out.push(e);
+    }
+    if (removed) {
+      this.rstate.edges = out;
+      if (sel && sel.kind === "redge") {
+        var still = false;
+        for (i = 0; i < out.length; i++) if (out[i].id === sel.id) { still = true; break; }
+        if (!still) this.rstate.selected = null;
+      }
+    }
+    return removed;
+  };
+  // FK hivatkozás beállításakor a vonalas kapcsolat is létrejön:
+  // a hivatkozott mező (egy oldal) és az FK mező (több oldal) között
+  EKEditor.prototype.rSyncFkEdge = function (owner, f) {
+    if (!owner || !f || !f.fk || !f.ref) return null;
+    var rt = this.rtable(f.ref);
+    if (!rt || rt.id === owner.id) return null;
+    var rf = this.rFieldOf(rt, f.refField);
+    if (!rf) {
+      rf = this.rDefField(rt, "one", null);
+      if (!rf) return null;
+      f.refField = rf.id;
+    }
+    var ex = this.rEdgeBetween(rt, rf, owner, f);
+    if (ex) { this.rEnforcePkOne(ex); return ex; }
+    var e = {
+      id: this.uidR(), a: rt.id, aField: rf.id, b: owner.id, bField: f.id,
+      aCard: "1", bCard: "\u221e"
+    };
+    this.rstate.edges.push(e);
+    this.rEnforcePkOne(e);
+    return e;
+  };
+  // a mező korábbi FK-hivatkozásához tartozó él eltávolítása
+  EKEditor.prototype.rDropFkEdge = function (owner, f, refId, refFieldId) {
+    if (!owner || !f || !refId || !refFieldId) return false;
+    var rt = this.rtable(refId);
+    var rf = rt && this.rFieldOf(rt, refFieldId);
+    if (!rf) return false;
+    return this.rRemoveEdgeBetween(rt, rf, owner, f);
+  };
   // 1 : 1 kapcsolatnál melyik vég kap nyilat: a PK oldal (a hivatkozott PK mező)
   EKEditor.prototype.rOneArrowEnd = function (e, fa, fb) {
     if (fa && fb) {
@@ -3690,6 +3767,7 @@
           (f.pk ? "Elsődleges kulcs: aláhúzott név és PK jelzés. " : "") +
           (f.fk ? "Idegen kulcs: FK jelzés" +
             (f.ref && this.rtable(f.ref) ? " (" + esc(this.rtable(f.ref).name) + ")" : "") + ". " : "") +
+          (f.fk ? "A hivatkozott tábla és mező kiválasztásakor a kapcsolat vonala automatikusan megrajzolódik. " : "") +
           (!f.pk && !f.fk ? "Mező névvel és SQL típussal." : "") +
         '</div>' +
         '<div class="file-row" style="margin-top:10px"><button data-act="del">Törlés</button></div>';
@@ -3701,28 +3779,48 @@
       ft.onchange = function () { this.renderProps(); }.bind(this);
       box.querySelector('[data-f="fpk"]').onchange = function (ev) {
         f.pk = ev.target.checked;
-        this.rEnforceAllPk();
+        this.rPkChanged();
         this.touch(); this.render(); this.renderProps();
       }.bind(this);
       box.querySelector('[data-f="ffk"]').onchange = function (ev) {
         f.fk = ev.target.checked;
-        if (!f.fk) { delete f.ref; delete f.refField; }
+        if (!f.fk) {
+          this.rDropFkEdge(owner, f, f.ref, f.refField);
+          delete f.ref; delete f.refField;
+        }
         this.touch(); this.render(); this.renderProps();
       }.bind(this);
       var fr = box.querySelector('[data-f="fref"]');
       if (fr) fr.onchange = function (ev) {
+        var oldT = f.ref ? this.rtable(f.ref) : null;
+        var oldF = oldT && this.rFieldOf(oldT, f.refField);
         if (ev.target.value) {
-          f.ref = ev.target.value;
-          var rt = this.rtable(f.ref);
+          var rt = this.rtable(ev.target.value);
           var pkf = rt && this.rDefField(rt, "one", null);
+          if (oldT && oldF && !(oldT.id === ev.target.value && pkf && oldF.id === pkf.id)) {
+            this.rDropFkEdge(owner, f, oldT.id, oldF.id);
+          }
+          f.ref = ev.target.value;
           f.refField = pkf ? pkf.id : null;
           if (!f.refField) delete f.refField;
-        } else { delete f.ref; delete f.refField; }
+          this.rSyncFkEdge(owner, f);
+        } else {
+          if (oldT && oldF) this.rDropFkEdge(owner, f, oldT.id, oldF.id);
+          delete f.ref; delete f.refField;
+        }
         this.touch(); this.render(); this.renderProps();
       }.bind(this);
       var frf = box.querySelector('[data-f="frefField"]');
       if (frf) frf.onchange = function (ev) {
-        if (ev.target.value) f.refField = ev.target.value; else delete f.refField;
+        var oldId = f.refField;
+        if (ev.target.value) {
+          if (oldId && oldId !== ev.target.value) this.rDropFkEdge(owner, f, f.ref, oldId);
+          f.refField = ev.target.value;
+          this.rSyncFkEdge(owner, f);
+        } else {
+          if (oldId) this.rDropFkEdge(owner, f, f.ref, oldId);
+          delete f.refField;
+        }
         this.touch(); this.render(); this.renderProps();
       }.bind(this);
       box.querySelector('[data-act="del"]').onclick = this.deleteSelected.bind(this);

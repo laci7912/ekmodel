@@ -83,7 +83,9 @@ egyik modellt sem módosítja.
   listájával, de bármi beírható), **Elsődleges kulcs (PK)**, **Idegen kulcs
   (FK)** és FK esetén a **hivatkozott tábla** és a **hivatkozott mező**.
   A típusnál a méretet is meg kell adni a `VARCHAR` mintájára: `INT(4)`,
-  `TEXT(1000)` (a listában is méretezett alakok szerepelnek).
+  `TEXT(1000)` (a listában is méretezett alakok szerepelnek). Az FK
+  **hivatkozott táblájának és mezőjének** kiválasztásakor a kapcsolat vonala
+  automatikusan megrajzolódik (lásd lentebb).
 - A vásznon a tábla fejlécében a neve, a soraiban a mező neve és jobbra a
   típusa látszik. A **PK** mező neve aláhúzott és borostyán színű `PK` jelzést
   kap; az **FK** mező zöld `FK` jelzést. A mező törölhető a Delete billentyűvel
@@ -101,6 +103,14 @@ egyik modellt sem módosítja.
 - Ha FK mezőből húzol PK mezőbe, a kapcsolat iránya automatikusan **∞ : 1**
   (a sok oldal az FK); egyébként **1 : ∞**. Ha a két összekapcsolt mező
   **mindkettő PK**, a kapcsolat kötelezően **1 : 1** lesz.
+- A kapcsolat **FK-hivatkozásból is létrejön**: ha egy mezőt FK-vá jelölsz és
+  az oldalsávon kiválasztod a hivatkozott táblát és mezőt, a program
+  automatikusan megrajzolja a vonalat a hivatkozott mező (1 oldal, nyíl) és az
+  FK mező (∞ oldal, varjúláb) között; ha mindkét mező PK, az él 1 : 1 lesz.
+  A hivatkozott tábla vagy mező átállításakor a vonal az új célra kerül (nem
+  duplázódik), a hivatkozás törlésekor vagy az FK jelölés kivételekor pedig
+  eltűnik. Ha a két mező között már van vonal (pl. kézzel húztad), nem készül
+  második.
 - A vonal a **mezők sorából** indul és oda fut be, **folytonos** (nem
   szaggatott) vonallal. A több oldalon a **varjúláb** (több ágú jel, `>---`),
   az egy oldalon pedig a táblafelé mutató **nyíl** jelzi a számosságot;
@@ -109,7 +119,8 @@ egyik modellt sem módosítja.
   vonal ér a táblához, a vonal közepén pedig **`1:1` felirat** jelenik meg.
   A számosság az oldalsávon vagy a kattintható `1` / `∞` címkével állítható át
   1 : 1-re (`1` és `∞` a két végen). Két PK mező között a számosság 1 : 1-hez
-  rögzített (az oldalsávon a választó letiltva jelzi).
+  rögzített (az oldalsávon a választó letiltva jelzi); ha az egyik mezőről
+  lekerül a PK jelölés, az ilyen él 1 : ∞ lesz (a megmaradó PK oldal az „egy”).
 - A vonalak **ortogonálisak** (derékszögben törnek, lekerekített sarkokkal) és
   igyekeznek elkerülni egymást és a táblákat: ha kell, egy kapcsolat az egész
   ábra körül is elmegy, csak hogy ne keresztezzen másik vonalat.
