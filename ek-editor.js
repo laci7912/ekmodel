@@ -14,7 +14,7 @@
   var NS = "http://www.w3.org/2000/svg";
   var CARDS = ["1", "N", "M"];
   var RCARDS = ["1", "\u221e"];        // relációs számosság: 1 : ∞ (egy a többhöz)
-  var RTYPES = ["INT", "BIGINT", "SMALLINT", "VARCHAR(50)", "VARCHAR(100)",
+  var RTYPES = ["INT(4)", "INT(11)", "INT", "BIGINT", "SMALLINT", "VARCHAR(50)", "VARCHAR(100)",
     "VARCHAR(255)", "CHAR(1)", "TEXT", "DATE", "DATETIME", "TIME",
     "DECIMAL(10,2)", "FLOAT", "DOUBLE", "BOOLEAN"];
   var ATTR_KINDS = ["simple", "multi", "derived"];
@@ -3313,7 +3313,7 @@
     var t = {
       id: this.uidR(), name: name, x: 0, y: 0,
       fields: [
-        { id: this.uidR(), name: "id", type: "INT", pk: true, fk: false },
+        { id: this.uidR(), name: "id", type: "INT(4)", pk: true, fk: false },
         { id: this.uidR(), name: "név", type: "VARCHAR(100)", pk: false, fk: false },
         { id: this.uidR(), name: "dátum", type: "DATE", pk: false, fk: false },
         { id: this.uidR(), name: "leírás", type: "TEXT", pk: false, fk: false }
@@ -3547,7 +3547,7 @@
     var t1 = {
       id: this.uidR(), name: "Személy", x: 70, y: 90,
       fields: [
-        { id: this.uidR(), name: "id", type: "INT", pk: true, fk: false },
+        { id: this.uidR(), name: "id", type: "INT(4)", pk: true, fk: false },
         { id: this.uidR(), name: "név", type: "VARCHAR(100)", pk: false, fk: false },
         { id: this.uidR(), name: "cím", type: "VARCHAR(150)", pk: false, fk: false },
         { id: this.uidR(), name: "telefon", type: "VARCHAR(30)", pk: false, fk: false }
@@ -3556,16 +3556,16 @@
     var t2 = {
       id: this.uidR(), name: "Hallgató", x: 70, y: 390,
       fields: [
-        { id: this.uidR(), name: "szemely_id", type: "INT", pk: true, fk: true,
+        { id: this.uidR(), name: "szemely_id", type: "INT(4)", pk: true, fk: true,
           ref: t1.id, refField: t1.fields[0].id },
         { id: this.uidR(), name: "szak", type: "VARCHAR(80)", pk: false, fk: false },
-        { id: this.uidR(), name: "évfolyam", type: "INT", pk: false, fk: false }
+        { id: this.uidR(), name: "évfolyam", type: "INT(4)", pk: false, fk: false }
       ]
     };
     var t3 = {
       id: this.uidR(), name: "Oktató", x: 600, y: 90,
       fields: [
-        { id: this.uidR(), name: "szemely_id", type: "INT", pk: true, fk: true,
+        { id: this.uidR(), name: "szemely_id", type: "INT(4)", pk: true, fk: true,
           ref: t1.id, refField: t1.fields[0].id },
         { id: this.uidR(), name: "tanszék", type: "VARCHAR(100)", pk: false, fk: false },
         { id: this.uidR(), name: "beosztás", type: "VARCHAR(60)", pk: false, fk: false }
@@ -3574,11 +3574,11 @@
     var t4 = {
       id: this.uidR(), name: "Kurzus", x: 600, y: 390,
       fields: [
-        { id: this.uidR(), name: "id", type: "INT", pk: true, fk: false },
-        { id: this.uidR(), name: "oktato_id", type: "INT", pk: false, fk: true,
+        { id: this.uidR(), name: "id", type: "INT(4)", pk: true, fk: false },
+        { id: this.uidR(), name: "oktato_id", type: "INT(4)", pk: false, fk: true,
           ref: t3.id, refField: t3.fields[0].id },
         { id: this.uidR(), name: "cím", type: "VARCHAR(120)", pk: false, fk: false },
-        { id: this.uidR(), name: "kredit", type: "INT", pk: false, fk: false }
+        { id: this.uidR(), name: "kredit", type: "INT(4)", pk: false, fk: false }
       ]
     };
     this.rstate.tables = [t1, t2, t3, t4];

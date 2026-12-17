@@ -69,7 +69,7 @@ egyik modellt sem módosítja.
 ### Táblák és mezők
 
 - **+ Tábla** gomb (vagy dupla kattintás a vászonra): egyetlen kattintásra
-  létrejön egy tábla **négy mezővel** (`id` INT – PK, `név` VARCHAR(100),
+  létrejön egy tábla **négy mezővel** (`id` INT(4) – PK, `név` VARCHAR(100),
   `dátum` DATE, `leírás` TEXT). A név azonnal átírható; Enterrel vagy
   kattintással jóváhagyod.
 - Az új tábla nem kerül meglévő tábla fölé: a kért pont körül a legközelebbi
@@ -143,12 +143,12 @@ egyik modellt sem módosítja.
   "tables": [
     { "id": "r1", "name": "Hallgató", "x": 80, "y": 170,
       "fields": [
-        { "id": "r11", "name": "id", "type": "INT", "pk": true, "fk": false },
+        { "id": "r11", "name": "id", "type": "INT(4)", "pk": true, "fk": false },
         { "id": "r12", "name": "név", "type": "VARCHAR(100)", "pk": false, "fk": false }
       ] },
     { "id": "r2", "name": "Felvétel", "x": 540, "y": 280,
       "fields": [
-        { "id": "r21", "name": "hallgato_id", "type": "INT", "pk": true, "fk": true,
+        { "id": "r21", "name": "hallgato_id", "type": "INT(4)", "pk": true, "fk": true,
           "ref": "r1", "refField": "r11" }
       ] }
   ],
