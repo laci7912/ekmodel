@@ -2547,7 +2547,7 @@
         (nary ? '' :
           '<tr><td>Nyilak a vonalon</td><td><select data-f="arrow">' +
             '<option value="none"' + (amode === "none" ? " selected" : "") + '>Nincs nyíl</option>' +
-            '<option value="to"' + (amode === "to" ? " selected" : "") + '>Egyirányú (B felé)</option>' +
+            '<option value="to"' + (amode === "to" ? " selected" : "") + '>Egyirányú</option>' +
             '<option value="both"' + (amode === "both" ? " selected" : "") + '>Mindkét irányba</option>' +
           '</select></td></tr>') +
         '</table>' +
@@ -2563,7 +2563,7 @@
             : amode === "both"
               ? "A nyilak mindkét vonal végén, mindkét entitásnál vannak."
               : amode === "to"
-                ? "A nyíl a csatlakozó vonal végén, a második (B) entitásnál van."
+                ? "A nyíl a csatlakozó vonal végén, az egyik entitásnál van. Ha a másik felé kell, használd az „Irány megfordítása” gombot."
                 : "A kapcsolatvonal kétvégű, nyíl nélkül. A nyíl a fenti választóval állítható.") +
         '</div>';
 

@@ -81,7 +81,7 @@ nincs más teendő.
 - A **jelmagyarázat** az oldalsávon, a vásznon használt mini-SVG ikonokkal.
 - A kapcsolat **gyémántja üres**; a **nyilak a csatlakozó vonal végén** vannak,
   ott ahol az entitás dobozához érnek. A nyilakat a kijelölt kapcsolat
-  oldalsávján lehet beállítani: `Nincs nyíl` / `Egyirányú (B felé)` /
+  oldalsávján lehet beállítani: `Nincs nyíl` / `Egyirányú` /
   `Mindkét irányba`. **Automatikus nyíl nincs** – a számosság (pl. 1:N vagy
   N:M) önmagában nem tesz fel nyilat, azt mindig a felhasználó állítja.
 - A **teljes részvétel** a kapcsolatvonal megduplázásával jelenik meg azon az
@@ -164,7 +164,8 @@ Wordbe / feladatlapba beillesztve azonnal használható:
 - `c`: csak háromágú kapcsolatnál van (a harmadik egyed azonosítója)
 - `identifying`: `true` = azonosító kapcsolat (dupla rombusz)
 - `arrow`: `"none"` = nincs nyíl (alapértelmezés), `"to"` = egyirányú nyíl a
-  második (B) entitás felé, `"both"` = nyíl mindkét irányba. Régi fájlok
+  második (B) entitás felé (az irány az „Irány megfordítása” gombbal cserélhető),
+  `"both"` = nyíl mindkét irányba. Régi fájlok
   `true` / `false` értékei betöltéskor `"to"` / `"none"` értékre alakulnak.
   Háromágú kapcsolatnál mindig `"none"`.
 - `name`: a kapcsolat neve (üres is lehet)
