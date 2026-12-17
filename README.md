@@ -35,7 +35,8 @@ nincs más teendő.
 
 ## Vezérlés
 
-- **dupla kattintás** üres vászonra → új entitás
+- **dupla kattintás** üres vászonra → új entitás (nem kerül meglévő elemre;
+  ha kell, a nézet kicsinyít, hogy kiférjen)
 - **dupla kattintás** entitásra / attribútumra → átnevezés
 - **kattintás az 1 / N / M címkére** → számosság váltása (1 → N → M)
 - **Kapcsolat** gomb → zöld fogantyúk; húzd egyikből a másikba
@@ -97,6 +98,11 @@ nincs más teendő.
 - **Attribútumok körben**: az entitás attribútumai nem egy pontból indulnak, hanem
   a téglalap körül, különböző oldalakon helyezkednek el – így sok attribútum is
   elfér. A vonal mindig a doboz szélétől indul, és az ellipszis szélénél ér véget.
+- **Új entitás** (`+ Entitás` gomb vagy dupla kattintás a vászonra): a kért pont
+  körül, a látható vásznon belül keres szabad helyet, és nem kerül rá meglévő
+  entitásra, attribútumra, gyémántra vagy kapcsolatvonalra. Ha a látható
+  vásznon nincs elég hely, a legközelebbi szabad pontra teszi, és kicsinyíti a
+  nézetet (illeszti az ábrát), hogy az új entitás is látható legyen.
 - **Elrendezés gomb**: az ábra automatikus, arányos elrendezése. Több elrendezés-
   jelöltet (erő-alapú, körre helyezett, csillag) készít, mindegyiket átfedés-
   mentesíti, majd a legkevesebb vonalmetszésűt tartja meg. Utána pozíciócserékkel

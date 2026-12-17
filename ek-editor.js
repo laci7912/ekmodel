@@ -1191,6 +1191,110 @@
     }.bind(this));
   };
 
+  // Egy szakasz metszi-e a (pad-dal kibővített) téglalapot (Liang–Barsky)
+  function segHitsBox(s, box, pad) {
+    var minX = box.minX - pad, maxX = box.maxX + pad;
+    var minY = box.minY - pad, maxY = box.maxY + pad;
+    var x1 = s.x1, y1 = s.y1, dx = s.x2 - s.x1, dy = s.y2 - s.y1;
+    var t0 = 0, t1 = 1;
+    function clip(p, q) {
+      if (p === 0) return q >= 0;
+      var r = q / p;
+      if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+      else { if (r < t0) return false; if (r < t1) t1 = r; }
+      return true;
+    }
+    return clip(-dx, x1 - minX) && clip(dx, maxX - x1) &&
+           clip(-dy, y1 - minY) && clip(dy, maxY - y1);
+  }
+
+  // Ütközés az új entitás befoglaló doboza és a meglévő elemek között:
+  // entitásdobozok (attribútumokkal), gyémántok és a meglévő vonalak.
+  EKEditor.prototype.boxHitsObstacles = function (box, obs, gap) {
+    var i, b, c, nx, ny;
+    for (i = 0; i < obs.boxes.length; i++) {
+      b = obs.boxes[i];
+      if (box.minX < b.maxX + gap && box.maxX > b.minX - gap &&
+          box.minY < b.maxY + gap && box.maxY > b.minY - gap) return true;
+    }
+    for (i = 0; i < obs.circles.length; i++) {
+      c = obs.circles[i];
+      nx = Math.max(box.minX, Math.min(c.x, box.maxX));
+      ny = Math.max(box.minY, Math.min(c.y, box.maxY));
+      if (Math.hypot(c.x - nx, c.y - ny) < c.r + gap) return true;
+    }
+    for (i = 0; i < obs.segs.length; i++) {
+      if (segHitsBox(obs.segs[i], box, gap * 0.6)) return true;
+    }
+    return false;
+  };
+
+  // Szabad hely keresése egy új entitásnak a kért pont (wx, wy) közelében:
+  // először a látható vásznon belül próbálunk helyet találni, majd ha ott
+  // nincs, a legközelebbi szabad helyet adjuk vissza (inView = false).
+  EKEditor.prototype.findFreeSpot = function (e, wx, wy) {
+    var self = this, i, gap = 26;
+    var obs = { boxes: [], circles: [], segs: this.allSegments() };
+    for (i = 0; i < this.state.entities.length; i++) {
+      obs.boxes.push(this.nodeBox(this.state.entities[i]));
+    }
+    for (i = 0; i < this.state.edges.length; i++) {
+      var c = this.edgeCenter(this.state.edges[i]);
+      obs.circles.push({ x: c.x, y: c.y, r: 38 });
+    }
+    var r = this.svg.getBoundingClientRect();
+    var p1 = this.toWorld(r.left, r.top), p2 = this.toWorld(r.left + r.width, r.top + r.height);
+    var view = {
+      minX: Math.min(p1.x, p2.x), minY: Math.min(p1.y, p2.y),
+      maxX: Math.max(p1.x, p2.x), maxY: Math.max(p1.y, p2.y)
+    };
+    var margin = 10;
+
+    function test(x, y) {
+      e.x = x; e.y = y;
+      var box = self.nodeBox(e);
+      if (self.boxHitsObstacles(box, obs, gap)) return null;
+      var inView = box.minX >= view.minX + margin && box.maxX <= view.maxX - margin &&
+                   box.minY >= view.minY + margin && box.maxY <= view.maxY - margin;
+      return { x: x, y: y, inView: inView };
+    }
+
+    var hit = test(wx, wy);
+    if (hit) return hit;
+
+    // a látható terület átlója + a kért pont távolsága a nézettől: ezen túl
+    // már nem lehet a nézetbe eső jelölt
+    var diag = Math.hypot(view.maxX - view.minX, view.maxY - view.minY);
+    var corners = [
+      [view.minX, view.minY], [view.maxX, view.minY],
+      [view.maxX, view.maxY], [view.minX, view.maxY]
+    ];
+    var maxR = diag;
+    for (i = 0; i < corners.length; i++) {
+      maxR = Math.max(maxR, Math.hypot(corners[i][0] - wx, corners[i][1] - wy));
+    }
+    maxR = Math.min(5000, maxR + 100);
+
+    var bestAny = null, bestIn = null, rad, k, count, ang, x, y, res;
+    for (rad = 48; rad <= maxR; rad += 48) {
+      count = Math.max(12, Math.round(2 * Math.PI * rad / 48));
+      for (k = 0; k < count; k++) {
+        ang = -Math.PI / 2 + k * (2 * Math.PI / count);
+        x = wx + Math.cos(ang) * rad;
+        y = wy + Math.sin(ang) * rad;
+        res = test(x, y);
+        if (!res) continue;
+        if (res.inView) { bestIn = res; break; }
+        if (!bestAny) bestAny = res;
+      }
+      if (bestIn) break;
+    }
+    if (bestIn) return bestIn;
+    if (bestAny) return bestAny;
+    e.x = wx; e.y = wy;
+    return { x: wx, y: wy, inView: false };
+  };
+
   EKEditor.prototype.addEntity = function (wx, wy) {
     var e = {
       id: this.uid(), name: "Entitás",
@@ -1202,9 +1306,14 @@
         { id: this.uid(), name: "név", key: false, kind: "simple" }
       ]
     };
+    // ne kerüljön rá meglévő elemre; ha a látható vásznon nincs szabad hely,
+    // a legközelebbi szabad pontra tesszük, és kicsinyítjük a nézetet
+    var spot = this.findFreeSpot(e, e.x, e.y);
+    e.x = fmt(spot.x); e.y = fmt(spot.y);
     this.state.entities.push(e);
     this.touch();
     this.select({ kind: "entity", id: e.id });
+    if (!spot.inView) this.fit();
     this.editEntity(e);
     return e;
   };
