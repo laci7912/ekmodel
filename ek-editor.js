@@ -14,8 +14,8 @@
   var NS = "http://www.w3.org/2000/svg";
   var CARDS = ["1", "N", "M"];
   var RCARDS = ["1", "\u221e"];        // relációs számosság: 1 : ∞ (egy a többhöz)
-  var RTYPES = ["INT(4)", "INT(11)", "INT", "BIGINT", "SMALLINT", "VARCHAR(50)", "VARCHAR(100)",
-    "VARCHAR(255)", "CHAR(1)", "TEXT", "DATE", "DATETIME", "TIME",
+  var RTYPES = ["INT(4)", "INT(11)", "BIGINT", "SMALLINT", "VARCHAR(50)", "VARCHAR(100)",
+    "VARCHAR(255)", "CHAR(1)", "TEXT(500)", "TEXT(1000)", "DATE", "DATETIME", "TIME",
     "DECIMAL(10,2)", "FLOAT", "DOUBLE", "BOOLEAN"];
   var ATTR_KINDS = ["simple", "multi", "derived"];
   var ATTR_LABELS = { simple: "Egyszerű", multi: "Többértékű", derived: "Származtatott" };
@@ -3316,7 +3316,7 @@
         { id: this.uidR(), name: "id", type: "INT(4)", pk: true, fk: false },
         { id: this.uidR(), name: "név", type: "VARCHAR(100)", pk: false, fk: false },
         { id: this.uidR(), name: "dátum", type: "DATE", pk: false, fk: false },
-        { id: this.uidR(), name: "leírás", type: "TEXT", pk: false, fk: false }
+        { id: this.uidR(), name: "leírás", type: "TEXT(1000)", pk: false, fk: false }
       ]
     };
     var spot = this.findFreeSpotR(t, cx, cy);
@@ -3578,7 +3578,8 @@
         { id: this.uidR(), name: "oktato_id", type: "INT(4)", pk: false, fk: true,
           ref: t3.id, refField: t3.fields[0].id },
         { id: this.uidR(), name: "cím", type: "VARCHAR(120)", pk: false, fk: false },
-        { id: this.uidR(), name: "kredit", type: "INT(4)", pk: false, fk: false }
+        { id: this.uidR(), name: "kredit", type: "INT(4)", pk: false, fk: false },
+        { id: this.uidR(), name: "leírás", type: "TEXT(1000)", pk: false, fk: false }
       ]
     };
     this.rstate.tables = [t1, t2, t3, t4];

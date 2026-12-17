@@ -33,7 +33,8 @@
         { "id": "r15", "name": "id", "type": "INT(4)", "pk": true, "fk": false },
         { "id": "r16", "name": "oktato_id", "type": "INT(4)", "pk": false, "fk": true, "ref": "r10", "refField": "r11" },
         { "id": "r17", "name": "cím", "type": "VARCHAR(120)", "pk": false, "fk": false },
-        { "id": "r18", "name": "kredit", "type": "INT(4)", "pk": false, "fk": false }
+        { "id": "r18", "name": "kredit", "type": "INT(4)", "pk": false, "fk": false },
+        { "id": "r22", "name": "leírás", "type": "TEXT(1000)", "pk": false, "fk": false }
       ]
     }
   ],
@@ -42,5 +43,5 @@
     { "id": "r20", "a": "r1", "aField": "r2", "b": "r10", "bField": "r11", "aCard": "1", "bCard": "1" },
     { "id": "r21", "a": "r10", "aField": "r11", "b": "r14", "bField": "r16", "aCard": "1", "bCard": "∞" }
   ],
-  "nextId": 22
+  "nextId": 23
 }

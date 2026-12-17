@@ -70,7 +70,7 @@ egyik modellt sem módosítja.
 
 - **+ Tábla** gomb (vagy dupla kattintás a vászonra): egyetlen kattintásra
   létrejön egy tábla **négy mezővel** (`id` INT(4) – PK, `név` VARCHAR(100),
-  `dátum` DATE, `leírás` TEXT). A név azonnal átírható; Enterrel vagy
+  `dátum` DATE, `leírás` TEXT(1000)). A név azonnal átírható; Enterrel vagy
   kattintással jóváhagyod.
 - Az új tábla nem kerül meglévő tábla fölé: a kért pont körül a legközelebbi
   szabad helyre kerül; ha kell, a nézet kicsinyít, hogy kiférjen.
@@ -82,6 +82,8 @@ egyik modellt sem módosítja.
 - Mező kijelölése után az oldalsávon: **mezőnév**, **típus** (SQL típusok
   listájával, de bármi beírható), **Elsődleges kulcs (PK)**, **Idegen kulcs
   (FK)** és FK esetén a **hivatkozott tábla** és a **hivatkozott mező**.
+  A típusnál a méretet is meg kell adni a `VARCHAR` mintájára: `INT(4)`,
+  `TEXT(1000)` (a listában is méretezett alakok szerepelnek).
 - A vásznon a tábla fejlécében a neve, a soraiban a mező neve és jobbra a
   típusa látszik. A **PK** mező neve aláhúzott és borostyán színű `PK` jelzést
   kap; az **FK** mező zöld `FK` jelzést. A mező törölhető a Delete billentyűvel
@@ -131,8 +133,9 @@ egyik modellt sem módosítja.
 - Az **SVG / PNG export** itt is mindig világos hátterű képet ad.
 - Kijelölés nélkül az oldalsávon **Példa** (4 táblás minta: `Személy`,
   `Hallgató`, `Oktató`, `Kurzus`; a `Személy.id` PK-ra két kapcsolat is mutat,
-  a `Hallgató` és az `Oktató` 1 : 1-ben, a `Kurzus` 1 : ∞-ben) és **Üres
-  vászon** gomb érhető el.
+  a `Hallgató` és az `Oktató` 1 : 1-ben, a `Kurzus` 1 : ∞-ben; a mezők
+  típusai mérettel szerepelnek: `INT(4)`, `VARCHAR(100)`, `TEXT(1000)`) és
+  **Üres vászon** gomb érhető el.
 
 ### R-modell adatformátum
 
