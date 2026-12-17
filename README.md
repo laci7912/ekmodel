@@ -14,7 +14,7 @@ A bal felső **címre kattintva** váltasz a két vászon között: `EK-vászon`
 | `ek-editor.css` | A szerkesztő stílusai | igen |
 | `pelda-beagyazas.html` | Példa: hogyan ágyazd be más oldalba | igen (opcionális) |
 | `pelda-ek-modell.json` | Mintamodell (gyenge egyed, többértékű és származtatott attribútum, azonosító kapcsolat, teljes részvétel, háromágú kapcsolat) | igen (opcionális) |
-| `pelda-r-modell.json` | Relációs mintamodell (3 tábla, PK/FK, mezőtől mezőig futó 1 : ∞ kapcsolatok) az R-vászonhoz | igen (opcionális) |
+| `pelda-r-modell.json` | Relációs mintamodell (4 tábla, PK/FK, mezőtől mezőig futó 1 : 1 és 1 : ∞ kapcsolatok, egy PK-ra több kapcsolat) az R-vászonhoz | igen (opcionális) |
 | `elonezet.svg.html` | Statikus jelöléslap, nem kell JS hozzá | opcionális |
 | `EK-modul-terv.md` | Tervezési dokumentum | opcionális |
 | `__test.html` | Automatikus önteszt (fejlesztéshez) | nem kell |
@@ -87,7 +87,7 @@ egyik modellt sem módosítja.
   kap; az **FK** mező zöld `FK` jelzést. A mező törölhető a Delete billentyűvel
   vagy az oldalsáv *Törlés* gombjával.
 
-### Kapcsolatok (1 : ∞, mezőtől mezőig)
+### Kapcsolatok (1 : ∞ és 1 : 1, mezőtől mezőig)
 
 - A kapcsolat nem csak két táblát, hanem **két mezőt** köt össze: a
   **Kapcsolat** gombra kattintva minden mező két végén (és a táblák fejlécében
@@ -97,18 +97,24 @@ egyik modellt sem módosítja.
   a program alapértelmezett mezőket választ (az egy oldalon a PK-t, a több
   oldalon a hivatkozott táblára mutató FK-t, ha van, különben a PK-t).
 - Ha FK mezőből húzol PK mezőbe, a kapcsolat iránya automatikusan **∞ : 1**
-  (a sok oldal az FK); egyébként **1 : ∞**.
+  (a sok oldal az FK); egyébként **1 : ∞**. Ha a két összekapcsolt mező
+  **mindkettő PK**, a kapcsolat kötelezően **1 : 1** lesz.
 - A vonal a **mezők sorából** indul és oda fut be, **folytonos** (nem
-  szaggatott) vonallal. A két végen a számosság jelét a **varjúláb**
-  (több ágú jel, `>---` a több oldalon) és a rövid **vonalka** (az egy
-  oldalon) mutatja; mellette a kattintható `1` / `∞` címke áll.
+  szaggatott) vonallal. A több oldalon a **varjúláb** (több ágú jel, `>---`),
+  az egy oldalon pedig a táblafelé mutató **nyíl** jelzi a számosságot;
+  mellette a kattintható `1` / `∞` címke áll.
+- **1 : 1 kapcsolat**nál csak a PK oldalon van nyíl, a másik oldalon sima
+  vonal ér a táblához, a vonal közepén pedig **`1:1` felirat** jelenik meg.
+  A számosság az oldalsávon vagy a kattintható `1` / `∞` címkével állítható át
+  1 : 1-re (`1` és `∞` a két végen). Két PK mező között a számosság 1 : 1-hez
+  rögzített (az oldalsávon a választó letiltva jelzi).
 - A vonalak **ortogonálisak** (derékszögben törnek, lekerekített sarkokkal) és
   igyekeznek elkerülni egymást és a táblákat: ha kell, egy kapcsolat az egész
   ábra körül is elmegy, csak hogy ne keresztezzen másik vonalat.
 - A kijelölt kapcsolat oldalsávján mindkét véghez külön **mezőválasztó** és
   **számosság-választó** tartozik; a vonalon lévő **1 / ∞ jelre kattintva** is
-  váltható a számosság, az **„Irány megfordítása”** gomb pedig felcseréli a két
-  táblát, a hozzájuk tartozó mezőket és a számosságokat.
+  váltható a számosság. Irány megfordítása gomb nincs: a két végpontot és a
+  hozzájuk tartozó mezőket a mezőválasztókkal lehet átállítani.
 - A tábla törlésekor a hozzá tartozó kapcsolatok és a rá mutató FK
   hivatkozások is törlődnek. Egy mező törlésekor azok a kapcsolatok is
   törlődnek, amelyeknek az a mező az egyik vége.
@@ -123,8 +129,10 @@ egyik modellt sem módosítja.
   mindig az aktuális vászon modelljére vonatkozik. A *Fájl* a tartalom alapján
   felismeri, hogy EK- vagy R-modellt tölt be, és a megfelelő vászonra vált.
 - Az **SVG / PNG export** itt is mindig világos hátterű képet ad.
-- Kijelölés nélkül az oldalsávon **Példa** (3 táblás minta) és **Üres vászon**
-  gomb érhető el.
+- Kijelölés nélkül az oldalsávon **Példa** (4 táblás minta: `Személy`,
+  `Hallgató`, `Oktató`, `Kurzus`; a `Személy.id` PK-ra két kapcsolat is mutat,
+  a `Hallgató` és az `Oktató` 1 : 1-ben, a `Kurzus` 1 : ∞-ben) és **Üres
+  vászon** gomb érhető el.
 
 ### R-modell adatformátum
 
@@ -158,7 +166,8 @@ egyik modellt sem módosítja.
 - `edges[].a` / `b`: a két tábla azonosítója; `edges[].aField` / `bField`: a
   két összekapcsolt mező azonosítója (régi, mező nélküli fájlból betöltve a
   program alapértelmezett mezőkkel tölti ki)
-- `edges[].aCard` / `bCard`: `"1"` vagy `"∞"` (1 : ∞ kapcsolat)
+- `edges[].aCard` / `bCard`: `"1"` vagy `"∞"`; 1 : 1 kapcsolatnál mindkettő
+  `"1"`, és ha mindkét mező PK, a program betöltéskor is 1 : 1-re állítja
 - A `pelda-r-modell.json` fájl betölthető a *Fájl* gombbal.
 
 ## Megjelenítés
@@ -305,7 +314,7 @@ ed.setView("r");       // váltás R-vászonra ("r") vagy vissza ("ek")
 ed.setView("ek");
 ed.addTable(x, y);     // új tábla négy mezővel világkoordinátán
 ed.addFieldToSelected(); // új mező a kijelölt táblába
-ed.seedR();            // 3 táblás példa betöltése
+ed.seedR();            // 4 táblás példa betöltése
 ed.serializeR();       // R-modell objektumként
 ed.toJSONR();          // R export: ugyanaz, mindig theme: "light"
 ed.normalizeR(data);   // R-modell betöltése (a kapcsolatok aField/bField mezőkkel)

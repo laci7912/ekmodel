@@ -72,8 +72,8 @@
     { key: "rfk", label: "Idegen kulcs (FK)",
       icon: '<path d="M3 10.5h11"/><path d="M10.5 6.5l4 4-4 4"/>' +
             '<path d="M19 5v11"/>' },
-    { key: "rrel", label: "Kapcsolat (1 : ∞)",
-      icon: '<path d="M3 10.5h16"/><path d="M5.5 6.5v8"/>' +
+    { key: "rrel", label: "Kapcsolat (1 : ∞, 1 : 1)",
+      icon: '<path d="M3 10.5h16"/><path d="M9.5 6.5L5.5 10.5l4 4"/>' +
             '<path d="M19 10.5l-5-3.5M19 10.5l-5 3.5M19 10.5h-5"/>' },
     { key: "rcard", label: "Számosság (1 vagy ∞)",
       icon: '<path d="M2 7v7"/><path d="M9.5 10.5c1.4-2.4 3.8-2.4 3.8 0s-2.4 2.4-3.8 0' +
@@ -87,8 +87,8 @@
     rfield:    "<b>Mező</b> – a tábla egy oszlopa (attribútum).<br>Kattints rá a szerkesztéshez; dupla kattintással átnevezhető.",
     rpk:       "<b>Elsődleges kulcs (PK)</b> – egyedileg azonosítja a tábla sorait.<br>Aláhúzott név és PK jelzés.",
     rfk:       "<b>Idegen kulcs (FK)</b> – másik tábla kulcsára hivatkozó mező.<br>FK jelzés; a kapcsolat 1 : ∞.",
-    rrel:      "<b>Kapcsolat</b> – két mező közötti viszony (idegen kulcs alapján).<br>A vonal a megadott mezőkből indul; a varjúláb (több ágú jel) a „több”, a vonalka az „egy” oldalt jelöli.",
-    rcard:     "<b>Számosság</b> – 1 : ∞ (egy a többhöz).<br>Kattintással vált: 1 ↔ ∞.",
+    rrel:      "<b>Kapcsolat</b> – két mező közötti viszony (idegen kulcs alapján).<br>A vonal a megadott mezőkből indul; a varjúláb (több ágú jel) a „több”, a nyíl az „egy” oldalt jelöli. 1 : 1 esetén csak a PK oldalon van nyíl, a másik oldalon sima vonal, és a vonalon 1:1 felirat áll.",
+    rcard:     "<b>Számosság</b> – 1 : ∞ (egy a többhöz) vagy 1 : 1.<br>Kattintással vált: 1 ↔ ∞; két PK mező között csak 1 : 1 lehet.",
     rlink:     "<b>Kapcsolat húzása</b> – fogd meg a mező melletti zöld pontot, és húzd a másik tábla egyik mezőjére.<br>A fejléc zöld pontjából indítva alapértelmezett mezőkkel jön létre a kapcsolat.",
     entity:    "<b>Egyed</b> – önállóan nyilvántartott dolog.<br>Téglalap.",
     weak:      "<b>Gyenge egyed</b> – más egyedtől függő egyed.<br>Dupla téglalap, azonosító kapcsolattal kötődik a szülőjéhez.",
@@ -1215,7 +1215,9 @@
         }
         if (fa && fb) {
           var aCard = "1", bCard = "\u221e";
-          if (fa.fk && !fb.fk) { aCard = "\u221e"; bCard = "1"; }
+          // két PK mező között csak 1 : 1 kapcsolat lehet
+          if (fa.pk && fb.pk) { aCard = "1"; bCard = "1"; }
+          else if (fa.fk && !fb.fk) { aCard = "\u221e"; bCard = "1"; }
           var dup = null, k;
           for (k = 0; k < rs.edges.length; k++) {
             var o = rs.edges[k];
@@ -2923,6 +2925,40 @@
       rs.edges.length + " kapcsolat" + extra;
   };
 
+  // két PK mező között csak 1 : 1 kapcsolat lehet
+  EKEditor.prototype.rIsPkPair = function (e) {
+    var fa = this.rFieldOf(this.rtable(e.a), e.aField);
+    var fb = this.rFieldOf(this.rtable(e.b), e.bField);
+    return !!(fa && fb && fa.pk && fb.pk);
+  };
+  EKEditor.prototype.rEnforcePkOne = function (e) {
+    if (this.rIsPkPair(e)) { e.aCard = "1"; e.bCard = "1"; }
+    return e;
+  };
+  EKEditor.prototype.rEnforceAllPk = function () {
+    for (var i = 0; i < this.rstate.edges.length; i++) this.rEnforcePkOne(this.rstate.edges[i]);
+  };
+  // 1 : 1 kapcsolatnál melyik vég kap nyilat: a PK oldal (a hivatkozott PK mező)
+  EKEditor.prototype.rOneArrowEnd = function (e, fa, fb) {
+    if (fa && fb) {
+      if (fa.pk && !fb.pk) return "a";
+      if (fb.pk && !fa.pk) return "b";
+      var aPure = fa.pk && !fa.fk, bPure = fb.pk && !fb.fk;
+      if (aPure && !bPure) return "a";
+      if (bPure && !aPure) return "b";
+    }
+    return "a";
+  };
+  // egy vég jele: "many" = varjúláb (több oldal), "arrow" = nyíl (egy oldal), "none" = sima vonal
+  EKEditor.prototype.rEndKind = function (e, end, fa, fb) {
+    var c = end === "a" ? e.aCard : e.bCard;
+    if (c === "\u221e") return "many";
+    var other = end === "a" ? e.bCard : e.aCard;
+    if (other === "1") {
+      return end === this.rOneArrowEnd(e, fa, fb) ? "arrow" : "none";
+    }
+    return "arrow";
+  };
   EKEditor.prototype.drawRCard = function (g, e, end, p, card) {
     var key = end + "Card";
     var t = mk("text", {
@@ -2935,7 +2971,12 @@
       ev.stopPropagation();
       var def = end === "a" ? "1" : "\u221e";
       var cur = RCARDS.indexOf(e[key]) >= 0 ? e[key] : def;
-      e[key] = cur === "1" ? "\u221e" : "1";
+      var next = cur === "1" ? "\u221e" : "1";
+      if (next === "\u221e" && this.rIsPkPair(e)) {
+        this.flash("Két PK mező között csak 1 : 1 kapcsolat lehet.");
+        return;
+      }
+      e[key] = next;
       this.touch();
       this.render();
       this.renderProps();
@@ -2959,10 +3000,13 @@
     d += " L" + fmt(pe.x) + "," + fmt(pe.y);
     return d;
   };
-  EKEditor.prototype.rEndMarkD = function (end, many) {
+  EKEditor.prototype.rEndMarkD = function (end, mode) {
+    if (mode === true) mode = "many";
+    else if (mode === false) mode = "arrow";
+    if (!mode || mode === "none") return "";
     var x = end.x, y = end.y, ox = end.ox, oy = end.oy;
     var px = -oy, py = ox;
-    if (many) {
+    if (mode === "many") {
       // varjúláb: a tábla felé szétnyíló három ág (több felé)
       var ax = x + ox * 15, ay = y + oy * 15;
       var fx = x + ox * 1.5, fy = y + oy * 1.5;
@@ -2970,10 +3014,32 @@
         " M" + fmt(ax) + "," + fmt(ay) + " L" + fmt(fx + px * 7) + "," + fmt(fy + py * 7) +
         " M" + fmt(ax) + "," + fmt(ay) + " L" + fmt(fx - px * 7) + "," + fmt(fy - py * 7);
     }
-    // egy felé: merőleges vonás a vonalon
-    var bx = x + ox * 9, by = y + oy * 9;
-    return "M" + fmt(bx + px * 7) + "," + fmt(by + py * 7) +
-      " L" + fmt(bx - px * 7) + "," + fmt(by - py * 7);
+    // egy felé: nyílhegy a tábla felé mutatva
+    var tx = x + ox * 2, ty = y + oy * 2;
+    var wx = x + ox * 14, wy = y + oy * 14;
+    return "M" + fmt(wx + px * 6.5) + "," + fmt(wy + py * 6.5) +
+      " L" + fmt(tx) + "," + fmt(ty) +
+      " L" + fmt(wx - px * 6.5) + "," + fmt(wy - py * 6.5);
+  };
+  // a vonal felezőpontja (a vonalhossz fele mentén)
+  EKEditor.prototype.rMidPoint = function (pts) {
+    if (!pts || !pts.length) return { x: 0, y: 0 };
+    var total = 0, i;
+    for (i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    var half = total / 2, acc = 0;
+    for (i = 1; i < pts.length; i++) {
+      var seg = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      if (acc + seg >= half && seg > 0) {
+        var t = (half - acc) / seg;
+        return {
+          x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t,
+          y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t
+        };
+      }
+      acc += seg;
+    }
+    var pe = pts[pts.length - 1];
+    return { x: pe.x, y: pe.y };
   };
   EKEditor.prototype.drawREdge = function (e, route) {
     if (!route) return;
@@ -2985,8 +3051,16 @@
     }.bind(this));
     var d = this.rRoundPath(route.pts, 9);
     mk("path", { class: "redge-line", d: d }, g);
-    mk("path", { class: "redge-mark", d: this.rEndMarkD(route.ends.a, e.aCard === "\u221e") }, g);
-    mk("path", { class: "redge-mark", d: this.rEndMarkD(route.ends.b, e.bCard === "\u221e") }, g);
+    var fa = this.rFieldOf(this.rtable(e.a), e.aField);
+    var fb = this.rFieldOf(this.rtable(e.b), e.bField);
+    var modes = { a: this.rEndKind(e, "a", fa, fb), b: this.rEndKind(e, "b", fa, fb) };
+    ["a", "b"].forEach(function (k) {
+      if (modes[k] === "none") return;
+      mk("path", {
+        class: "redge-mark", d: this.rEndMarkD(route.ends[k], modes[k]),
+        "data-mark": modes[k], "data-end": k
+      }, g);
+    }, this);
     mk("path", {
       class: "hit", d: d, "data-kind": "redge", "data-id": e.id,
       "data-tip": "rrel", "stroke-width": 16
@@ -2996,6 +3070,15 @@
     var pb = { x: eb.x + eb.ox * 13, y: eb.y + eb.oy * 13 - 12 };
     this.drawRCard(g, e, "a", pa, e.aCard || "1");
     this.drawRCard(g, e, "b", pb, e.bCard || "\u221e");
+    // 1 : 1 kapcsolat felirata a vonal közepén
+    if (e.aCard === "1" && e.bCard === "1") {
+      var mp = this.rMidPoint(route.pts);
+      var pair = mk("text", {
+        class: "rcard-lbl rcard-pair", x: mp.x, y: mp.y - 12,
+        "data-tip": "rcard"
+      }, g);
+      pair.textContent = "1:1";
+    }
   };
 
   EKEditor.prototype.drawTable = function (t) {
@@ -3432,6 +3515,7 @@
       if (!fb) { fb = this.rDefField(tb, "many", ta); e.bField = fb ? fb.id : null; }
       e.aCard = RCARDS.indexOf(e.aCard) >= 0 ? e.aCard : "1";
       e.bCard = RCARDS.indexOf(e.bCard) >= 0 ? e.bCard : "\u221e";
+      this.rEnforcePkOne(e);
     }
     var max = 0;
     var scan = function (id) {
@@ -3457,45 +3541,61 @@
     }
   };
   EKEditor.prototype.seedR = function () {
+    this.rstate.nextId = 1;
+    // 4 táblás minta: a Személy PK-jára több kapcsolat is mutat,
+    // a Hallgató és az Oktató 1 : 1-ben, a Kurzus 1 : ∞-ben kapcsolódik.
     var t1 = {
-      id: this.uidR(), name: "Hallgató", x: 80, y: 170,
+      id: this.uidR(), name: "Személy", x: 70, y: 90,
       fields: [
         { id: this.uidR(), name: "id", type: "INT", pk: true, fk: false },
         { id: this.uidR(), name: "név", type: "VARCHAR(100)", pk: false, fk: false },
-        { id: this.uidR(), name: "szak", type: "VARCHAR(80)", pk: false, fk: false },
-        { id: this.uidR(), name: "születési_dátum", type: "DATE", pk: false, fk: false }
+        { id: this.uidR(), name: "cím", type: "VARCHAR(150)", pk: false, fk: false },
+        { id: this.uidR(), name: "telefon", type: "VARCHAR(30)", pk: false, fk: false }
       ]
     };
     var t2 = {
-      id: this.uidR(), name: "Kurzus", x: 80, y: 410,
+      id: this.uidR(), name: "Hallgató", x: 70, y: 390,
+      fields: [
+        { id: this.uidR(), name: "szemely_id", type: "INT", pk: true, fk: true,
+          ref: t1.id, refField: t1.fields[0].id },
+        { id: this.uidR(), name: "szak", type: "VARCHAR(80)", pk: false, fk: false },
+        { id: this.uidR(), name: "évfolyam", type: "INT", pk: false, fk: false }
+      ]
+    };
+    var t3 = {
+      id: this.uidR(), name: "Oktató", x: 600, y: 90,
+      fields: [
+        { id: this.uidR(), name: "szemely_id", type: "INT", pk: true, fk: true,
+          ref: t1.id, refField: t1.fields[0].id },
+        { id: this.uidR(), name: "tanszék", type: "VARCHAR(100)", pk: false, fk: false },
+        { id: this.uidR(), name: "beosztás", type: "VARCHAR(60)", pk: false, fk: false }
+      ]
+    };
+    var t4 = {
+      id: this.uidR(), name: "Kurzus", x: 600, y: 390,
       fields: [
         { id: this.uidR(), name: "id", type: "INT", pk: true, fk: false },
-        { id: this.uidR(), name: "kód", type: "VARCHAR(20)", pk: false, fk: false },
+        { id: this.uidR(), name: "oktato_id", type: "INT", pk: false, fk: true,
+          ref: t3.id, refField: t3.fields[0].id },
         { id: this.uidR(), name: "cím", type: "VARCHAR(120)", pk: false, fk: false },
         { id: this.uidR(), name: "kredit", type: "INT", pk: false, fk: false }
       ]
     };
-    var t3 = {
-      id: this.uidR(), name: "Felvétel", x: 540, y: 280,
-      fields: [
-        { id: this.uidR(), name: "hallgato_id", type: "INT", pk: true, fk: true, ref: t1.id, refField: t1.fields[0].id },
-        { id: this.uidR(), name: "kurzus_id", type: "INT", pk: true, fk: true, ref: t2.id, refField: t2.fields[0].id },
-        { id: this.uidR(), name: "jegy", type: "INT", pk: false, fk: false },
-        { id: this.uidR(), name: "félév", type: "VARCHAR(10)", pk: false, fk: false }
-      ]
-    };
-    this.rstate.tables = [t1, t2, t3];
+    this.rstate.tables = [t1, t2, t3, t4];
     this.rstate.edges = [
+      { id: this.uidR(), a: t1.id, aField: t1.fields[0].id, b: t2.id, bField: t2.fields[0].id,
+        aCard: "1", bCard: "1" },
       { id: this.uidR(), a: t1.id, aField: t1.fields[0].id, b: t3.id, bField: t3.fields[0].id,
-        aCard: "1", bCard: "\u221e" },
-      { id: this.uidR(), a: t2.id, aField: t2.fields[0].id, b: t3.id, bField: t3.fields[1].id,
+        aCard: "1", bCard: "1" },
+      { id: this.uidR(), a: t3.id, aField: t3.fields[0].id, b: t4.id, bField: t4.fields[1].id,
         aCard: "1", bCard: "\u221e" }
     ];
     this.rstate.selected = null;
   };
 
   /* --- R-modell oldalsáv --- */
-  EKEditor.prototype.cardOptionsR = function (value) {
+  EKEditor.prototype.cardOptionsR = function (value, lock) {
+    if (lock) return '<option value="1" selected>1</option>';
     var v = RCARDS.indexOf(value) >= 0 ? value : "1";
     return RCARDS.map(function (c) {
       return '<option value="' + c + '"' + (c === v ? " selected" : "") + ">" + c + "</option>";
@@ -3599,7 +3699,9 @@
       ft.oninput = function () { f.type = ft.value; this.touch(); this.render(); }.bind(this);
       ft.onchange = function () { this.renderProps(); }.bind(this);
       box.querySelector('[data-f="fpk"]').onchange = function (ev) {
-        f.pk = ev.target.checked; this.touch(); this.render(); this.renderProps();
+        f.pk = ev.target.checked;
+        this.rEnforceAllPk();
+        this.touch(); this.render(); this.renderProps();
       }.bind(this);
       box.querySelector('[data-f="ffk"]').onchange = function (ev) {
         f.fk = ev.target.checked;
@@ -3631,6 +3733,7 @@
       if (!ed) { this.select(null); return; }
       var ta = this.rtable(ed.a), tb = this.rtable(ed.b);
       var fa = this.rFieldOf(ta, ed.aField), fb = this.rFieldOf(tb, ed.bField);
+      var pkLock = !!(fa && fb && fa.pk && fb.pk);
       var rowHtml = "";
       var selfE = this;
       [["a", "A", ta, ed.aField, ed.aCard], ["b", "B", tb, ed.bField, ed.bCard]].forEach(function (it) {
@@ -3642,8 +3745,10 @@
               '<select data-f="' + it[0] + 'Field" title="Összekapcsolt mező">' +
                 selfE.fieldOptionsR(it[2], it[3]) + '</select>' +
             '</div>' +
-            '<select data-f="' + it[0] + 'Card" title="Számosság">' +
-              selfE.cardOptionsR(it[4]) + '</select>' +
+            '<select data-f="' + it[0] + 'Card" title="' +
+              (pkLock ? "Két PK mező között csak 1 : 1" : "Számosság") + '"' +
+              (pkLock ? ' disabled' : '') + '>' +
+              selfE.cardOptionsR(it[4], pkLock) + '</select>' +
           '</div>';
       });
       box.innerHTML =
@@ -3651,12 +3756,15 @@
           esc(ed.aCard) + ' : ' + esc(ed.bCard) + '</span> · két mező kapcsolata</div>' +
         '<div class="ends">' + rowHtml + '</div>' +
         '<div class="dirbox" style="margin-top:10px">' +
-        '<div class="dirends"><span>' + esc((ta ? ta.name : "?") + (fa ? "." + fa.name : "")) + '</span><b>' +
+        '<div class="dirends" style="margin-bottom:0"><span>' +
+          esc((ta ? ta.name : "?") + (fa ? "." + fa.name : "")) + '</span><b>' +
           esc(ed.aCard + ' : ' + ed.bCard) + '</b><span>' +
-          esc((tb ? tb.name : "?") + (fb ? "." + fb.name : "")) + '</span></div>' +
-        '<button data-act="swap">Irány megfordítása</button></div>' +
-        '<div class="hint" style="margin-top:8px">A vonal a kiválasztott két mezőből indul és oda fut be. ' +
-          'A varjúláb (több ágú jel) a „több” oldalt, a rövid vonalka az „egy” oldalt jelöli. ' +
+          esc((tb ? tb.name : "?") + (fb ? "." + fb.name : "")) + '</span></div></div>' +
+        '<div class="hint" style="margin-top:8px">' +
+          (pkLock ? 'Két PK mező között csak 1 : 1 kapcsolat lehet. ' : '') +
+          'A vonal a kiválasztott két mezőből indul és oda fut be. ' +
+          'A varjúláb (több ágú jel) a „több” oldalt, a nyíl az „egy” oldalt jelöli. ' +
+          '1 : 1 esetén csak a PK oldalon van nyíl, a másik oldalon sima vonal, és a vonalon 1:1 felirat áll. ' +
           'A vonalon lévő 1 / ∞ jelre kattintva is váltható a számosság.</div>' +
         '<div class="file-row" style="margin-top:10px"><button data-act="del">Törlés</button></div>';
       var selfC = this;
@@ -3664,20 +3772,16 @@
         var sw = box.querySelector('[data-f="' + k + 'Card"]');
         sw.onchange = function (ev) {
           ed[k + "Card"] = ev.target.value;
+          selfC.rEnforcePkOne(ed);
           selfC.touch(); selfC.render(); selfC.renderProps();
         };
         var sf = box.querySelector('[data-f="' + k + 'Field"]');
         if (sf) sf.onchange = function (ev) {
           ed[k + "Field"] = ev.target.value || null;
+          selfC.rEnforcePkOne(ed);
           selfC.touch(); selfC.render(); selfC.renderProps();
         };
       });
-      box.querySelector('[data-act="swap"]').onclick = function () {
-        var t = ed.a; ed.a = ed.b; ed.b = t;
-        t = ed.aField; ed.aField = ed.bField; ed.bField = t;
-        t = ed.aCard; ed.aCard = ed.bCard; ed.bCard = t;
-        this.touch(); this.render(); this.renderProps();
-      }.bind(this);
       box.querySelector('[data-act="del"]').onclick = this.deleteSelected.bind(this);
     }
   };
@@ -3720,6 +3824,7 @@
       '.rcard-lbl{fill:#16202b;font-size:15px;font-weight:700;text-anchor:middle;' +
         'dominant-baseline:middle;paint-order:stroke;stroke:#ffffff;stroke-width:5px;' +
         'stroke-linejoin:round}',
+      '.rcard-pair{fill:#2f5d7f;font-size:13px;letter-spacing:.02em}',
       '.hit{fill:none;stroke:none}'
     ].join('\n');
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' + Math.round(w) +
