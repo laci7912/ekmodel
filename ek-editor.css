@@ -220,10 +220,14 @@
 /* kapcsolat végpontjai (két- és háromágú) */
 .ek-app .ends{display:grid; gap:6px; margin:4px 0 2px}
 .ek-app .endrow{display:flex; gap:6px; align-items:center}
+.ek-app .endrow .endcol{
+  flex:1; min-width:0; display:flex; flex-direction:column; gap:3px;
+}
 .ek-app .endrow .endname{
   flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
   font-size:13px;
 }
+.ek-app .endrow .endcol select{width:100%}
 .ek-app .endrow .endtag{
   flex:0 0 16px; color:var(--muted); font-size:11px; text-align:center;
 }
@@ -261,8 +265,12 @@
 .ek-app .rbadge.pk text{fill:var(--warn)}
 .ek-app .rbadge.fk rect{fill:var(--field); stroke:var(--confirm)}
 .ek-app .rbadge.fk text{fill:var(--confirm)}
-.ek-app .redge-line{stroke:var(--edge); stroke-width:2; fill:none}
-.ek-app .redge.sel > .redge-line{stroke:var(--accent)}
+.ek-app .redge-line{stroke:var(--edge); stroke-width:2; fill:none;
+                    stroke-linecap:round; stroke-linejoin:round}
+.ek-app .redge-mark{stroke:var(--edge); stroke-width:2; fill:none; pointer-events:none;
+                    stroke-linecap:round; stroke-linejoin:round}
+.ek-app .redge.sel > .redge-line,
+.ek-app .redge.sel > .redge-mark{stroke:var(--accent)}
 .ek-app .rcard-lbl{
   fill:var(--card-ink); font-size:15px; font-weight:700;
   text-anchor:middle; dominant-baseline:middle; cursor:pointer;

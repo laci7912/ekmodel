@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "theme": "light",
   "tables": [
     {
@@ -23,16 +23,16 @@
     {
       "id": "r3", "name": "Felvétel", "x": 540, "y": 280,
       "fields": [
-        { "id": "r31", "name": "hallgato_id", "type": "INT", "pk": true, "fk": true, "ref": "r1" },
-        { "id": "r32", "name": "kurzus_id", "type": "INT", "pk": true, "fk": true, "ref": "r2" },
+        { "id": "r31", "name": "hallgato_id", "type": "INT", "pk": true, "fk": true, "ref": "r1", "refField": "r11" },
+        { "id": "r32", "name": "kurzus_id", "type": "INT", "pk": true, "fk": true, "ref": "r2", "refField": "r21" },
         { "id": "r33", "name": "jegy", "type": "INT", "pk": false, "fk": false },
         { "id": "r34", "name": "félév", "type": "VARCHAR(10)", "pk": false, "fk": false }
       ]
     }
   ],
   "edges": [
-    { "id": "r4", "a": "r1", "b": "r3", "aCard": "1", "bCard": "∞" },
-    { "id": "r5", "a": "r2", "b": "r3", "aCard": "1", "bCard": "∞" }
+    { "id": "r4", "a": "r1", "aField": "r11", "b": "r3", "bField": "r31", "aCard": "1", "bCard": "∞" },
+    { "id": "r5", "a": "r2", "aField": "r21", "b": "r3", "bField": "r32", "aCard": "1", "bCard": "∞" }
   ],
   "nextId": 6
 }

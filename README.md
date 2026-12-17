@@ -14,7 +14,7 @@ A bal felső **címre kattintva** váltasz a két vászon között: `EK-vászon`
 | `ek-editor.css` | A szerkesztő stílusai | igen |
 | `pelda-beagyazas.html` | Példa: hogyan ágyazd be más oldalba | igen (opcionális) |
 | `pelda-ek-modell.json` | Mintamodell (gyenge egyed, többértékű és származtatott attribútum, azonosító kapcsolat, teljes részvétel, háromágú kapcsolat) | igen (opcionális) |
-| `pelda-r-modell.json` | Relációs mintamodell (3 tábla, PK/FK, 1 : ∞ kapcsolatok) az R-vászonhoz | igen (opcionális) |
+| `pelda-r-modell.json` | Relációs mintamodell (3 tábla, PK/FK, mezőtől mezőig futó 1 : ∞ kapcsolatok) az R-vászonhoz | igen (opcionális) |
 | `elonezet.svg.html` | Statikus jelöléslap, nem kell JS hozzá | opcionális |
 | `EK-modul-terv.md` | Tervezési dokumentum | opcionális |
 | `__test.html` | Automatikus önteszt (fejlesztéshez) | nem kell |
@@ -81,24 +81,37 @@ egyik modellt sem módosítja.
   egy mezőre: helyben átnevezés.
 - Mező kijelölése után az oldalsávon: **mezőnév**, **típus** (SQL típusok
   listájával, de bármi beírható), **Elsődleges kulcs (PK)**, **Idegen kulcs
-  (FK)** és FK esetén a **hivatkozott tábla**.
+  (FK)** és FK esetén a **hivatkozott tábla** és a **hivatkozott mező**.
 - A vásznon a tábla fejlécében a neve, a soraiban a mező neve és jobbra a
   típusa látszik. A **PK** mező neve aláhúzott és borostyán színű `PK` jelzést
   kap; az **FK** mező zöld `FK` jelzést. A mező törölhető a Delete billentyűvel
   vagy az oldalsáv *Törlés* gombjával.
 
-### Kapcsolatok (1 : ∞)
+### Kapcsolatok (1 : ∞, mezőtől mezőig)
 
-- **Kapcsolat** gomb → zöld fogópontok a táblák fejlécében; húzd az egyik
-  táblából a másikba. Létrejön a kapcsolat **1 : ∞** számossággal (az egyik
-  végén `1`, a másikon `∞`).
-- A vonalon lévő **1 / ∞ jelre kattintva** váltható a számosság; a kijelölt
-  kapcsolat oldalsávján szintén beállítható mindkét vég, az **„Irány
-  megfordítása”** gomb pedig felcseréli a két táblát és a hozzájuk tartozó
-  számosságokat.
+- A kapcsolat nem csak két táblát, hanem **két mezőt** köt össze: a
+  **Kapcsolat** gombra kattintva minden mező két végén (és a táblák fejlécében
+  is) zöld fogópont jelenik meg. Húzd a zöld pontot a kiinduló mezőről a másik
+  tábla egyik mezőjére; a létrejövő kapcsolat ezt a két mezőt rögzíti.
+- Ha a fejléc fogópontjából indítasz, vagy a tábla egy nem mezős részére ejted,
+  a program alapértelmezett mezőket választ (az egy oldalon a PK-t, a több
+  oldalon a hivatkozott táblára mutató FK-t, ha van, különben a PK-t).
+- Ha FK mezőből húzol PK mezőbe, a kapcsolat iránya automatikusan **∞ : 1**
+  (a sok oldal az FK); egyébként **1 : ∞**.
+- A vonal a **mezők sorából** indul és oda fut be, **folytonos** (nem
+  szaggatott) vonallal. A két végen a számosság jelét a **varjúláb**
+  (több ágú jel, `>---` a több oldalon) és a rövid **vonalka** (az egy
+  oldalon) mutatja; mellette a kattintható `1` / `∞` címke áll.
+- A vonalak **ortogonálisak** (derékszögben törnek, lekerekített sarkokkal) és
+  igyekeznek elkerülni egymást és a táblákat: ha kell, egy kapcsolat az egész
+  ábra körül is elmegy, csak hogy ne keresztezzen másik vonalat.
+- A kijelölt kapcsolat oldalsávján mindkét véghez külön **mezőválasztó** és
+  **számosság-választó** tartozik; a vonalon lévő **1 / ∞ jelre kattintva** is
+  váltható a számosság, az **„Irány megfordítása”** gomb pedig felcseréli a két
+  táblát, a hozzájuk tartozó mezőket és a számosságokat.
 - A tábla törlésekor a hozzá tartozó kapcsolatok és a rá mutató FK
-  hivatkozások is törlődnek.
-- Több párhuzamos kapcsolat esetén a vonalak egymás mellett futnak.
+  hivatkozások is törlődnek. Egy mező törlésekor azok a kapcsolatok is
+  törlődnek, amelyeknek az a mező az egyik vége.
 
 ### Menü, mentés, export
 
@@ -117,7 +130,7 @@ egyik modellt sem módosítja.
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "theme": "light",
   "tables": [
     { "id": "r1", "name": "Hallgató", "x": 80, "y": 170,
@@ -127,11 +140,13 @@ egyik modellt sem módosítja.
       ] },
     { "id": "r2", "name": "Felvétel", "x": 540, "y": 280,
       "fields": [
-        { "id": "r21", "name": "hallgato_id", "type": "INT", "pk": true, "fk": true, "ref": "r1" }
+        { "id": "r21", "name": "hallgato_id", "type": "INT", "pk": true, "fk": true,
+          "ref": "r1", "refField": "r11" }
       ] }
   ],
   "edges": [
-    { "id": "r3", "a": "r1", "b": "r2", "aCard": "1", "bCard": "∞" }
+    { "id": "r3", "a": "r1", "aField": "r11", "b": "r2", "bField": "r21",
+      "aCard": "1", "bCard": "∞" }
   ],
   "nextId": 4
 }
@@ -139,7 +154,10 @@ egyik modellt sem módosítja.
 
 - `x`, `y`: a tábla bal felső sarka világkoordinátán
 - `fields[].pk` / `fields[].fk`: PK / FK jelzés; `ref` (csak FK-nál): a
-  hivatkozott tábla azonosítója
+  hivatkozott tábla azonosítója; `refField`: a hivatkozott mező azonosítója
+- `edges[].a` / `b`: a két tábla azonosítója; `edges[].aField` / `bField`: a
+  két összekapcsolt mező azonosítója (régi, mező nélküli fájlból betöltve a
+  program alapértelmezett mezőkkel tölti ki)
 - `edges[].aCard` / `bCard`: `"1"` vagy `"∞"` (1 : ∞ kapcsolat)
 - A `pelda-r-modell.json` fájl betölthető a *Fájl* gombbal.
 
@@ -290,9 +308,12 @@ ed.addFieldToSelected(); // új mező a kijelölt táblába
 ed.seedR();            // 3 táblás példa betöltése
 ed.serializeR();       // R-modell objektumként
 ed.toJSONR();          // R export: ugyanaz, mindig theme: "light"
-ed.normalizeR(data);   // R-modell betöltése
+ed.normalizeR(data);   // R-modell betöltése (a kapcsolatok aField/bField mezőkkel)
 ed.loadR();            // mentett R-modell betöltése a localStorage-ból
 ```
+
+Az R-modell mentése/`serializeR()` a `version: 2` formátumot írja; a régebbi,
+mező nélküli kapcsolatokat a `normalizeR()` alapértelmezett mezőkkel egészíti ki.
 
 Saját esemény például így köthető ki:
 

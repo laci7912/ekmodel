@@ -22,6 +22,11 @@
   var MIN_ZOOM = 0.25, MAX_ZOOM = 3;
   var BASE_W = 132, BASE_H = 56, ATTR_H = 15;
   var R_HEAD = 32, R_ROW = 24, R_PAD = 6;   // R-vászon: tábla fejléc, sor, alsó margó
+  var R_CLR = 14, R_STUB = 20;              // vonalvezetés: tábla körüli sáv, kifutó szakasz
+  var R_BEND = 38;                          // kanyar költsége
+  var R_CROSS = 26000;                      // keresztezés költsége (inkább kerüljön)
+  var R_OVERLAP = 60000;                    // közös vonalra futás költsége hosszonként
+  var R_NEAR = 45;                          // túl közeli párhuzamos futás költsége hosszonként
   var STORE_KEY = "ek-editor-v2";
   var STORE_R_KEY = "ek-editor-r-v1";
   var STORE_THEME_KEY = "ek-editor-theme";
@@ -82,8 +87,9 @@
     rfield:    "<b>Mező</b> – a tábla egy oszlopa (attribútum).<br>Kattints rá a szerkesztéshez; dupla kattintással átnevezhető.",
     rpk:       "<b>Elsődleges kulcs (PK)</b> – egyedileg azonosítja a tábla sorait.<br>Aláhúzott név és PK jelzés.",
     rfk:       "<b>Idegen kulcs (FK)</b> – másik tábla kulcsára hivatkozó mező.<br>FK jelzés; a kapcsolat 1 : ∞.",
-    rrel:      "<b>Kapcsolat</b> – két tábla közötti viszony (idegen kulcs alapján).<br>A vonal két végén 1 és ∞ számosság.",
+    rrel:      "<b>Kapcsolat</b> – két mező közötti viszony (idegen kulcs alapján).<br>A vonal a megadott mezőkből indul; a varjúláb (több ágú jel) a „több”, a vonalka az „egy” oldalt jelöli.",
     rcard:     "<b>Számosság</b> – 1 : ∞ (egy a többhöz).<br>Kattintással vált: 1 ↔ ∞.",
+    rlink:     "<b>Kapcsolat húzása</b> – fogd meg a mező melletti zöld pontot, és húzd a másik tábla egyik mezőjére.<br>A fejléc zöld pontjából indítva alapértelmezett mezőkkel jön létre a kapcsolat.",
     entity:    "<b>Egyed</b> – önállóan nyilvántartott dolog.<br>Téglalap.",
     weak:      "<b>Gyenge egyed</b> – más egyedtől függő egyed.<br>Dupla téglalap, azonosító kapcsolattal kötődik a szülőjéhez.",
     attr:      "<b>Egyszerű attribútum</b> – egy egyed tulajdonsága.<br>Ellipszis.",
@@ -115,6 +121,7 @@
     '<kbd>dupla katt</kbd> vászon – új tábla<br>',
     '<kbd>dupla katt</kbd> táblán / mezőn – átnevezés<br>',
     '<kbd>húzás</kbd> a fejlécen – tábla mozgatása<br>',
+    '<kbd>húzás</kbd> zöld pontról – kapcsolat két mező között<br>',
     '<kbd>katt</kbd> az 1 / ∞ jelre – számosság váltása<br>',
     '<kbd>Delete</kbd> – törlés<br>',
     '<kbd>szóköz</kbd>+húzás / <kbd>jobb gomb</kbd> – görgetés<br>',
@@ -1176,18 +1183,59 @@
     }, this.world);
   };
 
+  EKEditor.prototype.hitFieldAt = function (clientX, clientY) {
+    var p = this.toWorld(clientX, clientY), list = this.rstate.tables, i, j;
+    for (i = list.length - 1; i >= 0; i--) {
+      var t = list[i], b = this.tableBox(t);
+      if (p.x < b.minX || p.x > b.maxX || p.y < b.minY || p.y > b.maxY) continue;
+      var top = t.y + R_HEAD, idx = Math.floor((p.y - top) / R_ROW);
+      if (idx < 0 || idx >= t.fields.length) return { table: t, field: null };
+      for (j = 0; j < t.fields.length; j++) if (j === idx) return { table: t, field: t.fields[j] };
+    }
+    return null;
+  };
+
   EKEditor.prototype.endDragR = function (ev) {
     var rs = this.rstate, d = rs.drag;
     this.canvas.classList.remove("panning");
     if (!d) return;
     if (d.kind === "rlink") {
-      var target = this.hitTable(ev.clientX, ev.clientY);
-      if (target && target.id !== d.a.id) {
-        rs.edges.push({
-          id: this.uidR(), a: d.a.id, b: target.id,
-          aCard: "1", bCard: "\u221e"
-        });
-        this.setMode("select");
+      var ta = d.a, fa = this.rFieldOf(ta, d.aField);
+      var hit = this.hitFieldAt(ev.clientX, ev.clientY);
+      var target = hit ? hit.table : this.hitTable(ev.clientX, ev.clientY);
+      if (target && target.id !== ta.id) {
+        var tb = target, fb;
+        if (d.fromHeader) {
+          fa = this.rDefField(ta, "one", tb) || fa;
+          fb = this.rDefField(tb, "many", ta);
+        } else {
+          fa = fa || this.rDefField(ta, "one", tb);
+          fb = (hit && hit.table.id === tb.id && hit.field)
+            ? hit.field : this.rDefField(tb, "many", ta);
+        }
+        if (fa && fb) {
+          var aCard = "1", bCard = "\u221e";
+          if (fa.fk && !fb.fk) { aCard = "\u221e"; bCard = "1"; }
+          var dup = null, k;
+          for (k = 0; k < rs.edges.length; k++) {
+            var o = rs.edges[k];
+            if (o.a === ta.id && o.aField === fa.id &&
+                o.b === tb.id && o.bField === fb.id) { dup = o; break; }
+          }
+          if (dup) {
+            this.setMode("select");
+            this.select({ kind: "redge", id: dup.id });
+          } else {
+            rs.edges.push({
+              id: this.uidR(), a: ta.id, aField: fa.id, b: tb.id, bField: fb.id,
+              aCard: aCard, bCard: bCard
+            });
+            this.touch();
+            this.setMode("select");
+          }
+        } else {
+          this.flash("Mindkét táblának kell legalább egy mezője a kapcsolathoz.");
+        }
       }
       var preview = this.world.querySelector("#ek-preview-" + this.id);
       if (preview && preview.parentNode) preview.parentNode.removeChild(preview);
@@ -2426,50 +2474,426 @@
       minX = Math.min(minX, b.minX); minY = Math.min(minY, b.minY);
       maxX = Math.max(maxX, b.maxX); maxY = Math.max(maxY, b.maxY);
     }
+    // a kapcsolatvonalak az egész ábra körül is elkerülhetnek
+    var routes = this.routeAllR(), id, k;
+    for (id in routes) {
+      if (!Object.prototype.hasOwnProperty.call(routes, id)) continue;
+      var pts = routes[id].pts;
+      for (k = 0; k < pts.length; k++) {
+        minX = Math.min(minX, pts[k].x); minY = Math.min(minY, pts[k].y);
+        maxX = Math.max(maxX, pts[k].x); maxY = Math.max(maxY, pts[k].y);
+      }
+    }
     return { minX: minX, minY: minY, maxX: maxX, maxY: maxY };
   };
-  EKEditor.prototype.rectExit = function (t, ux, uy) {
-    var w = this.tableWidth(t), h = this.tableHeight(t);
-    var cx = t.x + w / 2, cy = t.y + h / 2;
-    var tx = Math.abs(ux) > 1e-6 ? (w / 2) / Math.abs(ux) : Infinity;
-    var ty = Math.abs(uy) > 1e-6 ? (h / 2) / Math.abs(uy) : Infinity;
-    var d = Math.min(tx, ty);
-    if (!isFinite(d)) d = w / 2;
-    return { x: cx + ux * d, y: cy + uy * d };
+  /* --- R-modell: mezőtől mezőig futó, ortogonális vonalvezetés --- */
+  EKEditor.prototype.rFieldOf = function (t, id) {
+    if (!t) return null;
+    for (var i = 0; i < t.fields.length; i++) if (t.fields[i].id === id) return t.fields[i];
+    return null;
   };
-  EKEditor.prototype.redgePair = function (e) {
-    var rs = this.rstate, i;
-    var lo = e.a < e.b ? e.a : e.b, hi = e.a < e.b ? e.b : e.a;
-    var idx = -1, count = 0;
-    for (i = 0; i < rs.edges.length; i++) {
-      var o = rs.edges[i];
-      if (!o.a || !o.b) continue;
-      var a = o.a < o.b ? o.a : o.b, b = o.a < o.b ? o.b : o.a;
-      if (a !== lo || b !== hi) continue;
-      if (o.id === e.id) idx = count;
-      count++;
+  // alapértelmezett mező: "one" = hivatkozott (PK), "many" = idegen kulcsos (FK),
+  // "source" = a húzás kiinduló mezője
+  EKEditor.prototype.rDefField = function (t, role, other, avoidId) {
+    var fs = (t && t.fields) || [], i, list = [];
+    if (role === "source") {
+      for (i = 0; i < fs.length; i++) if (fs[i].fk) list.push(fs[i]);
+      for (i = 0; i < fs.length; i++) if (fs[i].pk) list.push(fs[i]);
+    } else if (role === "many") {
+      if (other) for (i = 0; i < fs.length; i++)
+        if (fs[i].fk && fs[i].ref === other.id) list.push(fs[i]);
+      for (i = 0; i < fs.length; i++) if (fs[i].fk) list.push(fs[i]);
+      for (i = 0; i < fs.length; i++) if (fs[i].pk) list.push(fs[i]);
+      for (i = 0; i < fs.length; i++) if (!fs[i].pk) list.push(fs[i]);
+    } else {
+      for (i = 0; i < fs.length; i++) if (fs[i].pk) list.push(fs[i]);
     }
-    if (count < 2) return null;
-    return { idx: idx, count: count };
+    for (i = 0; i < fs.length; i++) list.push(fs[i]);
+    for (i = 0; i < list.length; i++) if (!avoidId || list[i].id !== avoidId) return list[i];
+    return fs[0] || null;
   };
-  EKEditor.prototype.redgeGeom = function (e) {
+  EKEditor.prototype.rPorts = function (t, f) {
+    var w = this.tableWidth(t), idx = t.fields.indexOf(f);
+    if (idx < 0) return [];
+    var y = t.y + R_HEAD + idx * R_ROW + R_ROW / 2;
+    // irányok: 0=K(+x), 1=D(+y), 2=NY(-x), 3=É(-y)
+    return [
+      { side: "L", x: t.x, y: y, ex: t.x - R_STUB, ey: y, dir: 2, inDir: 0 },
+      { side: "R", x: t.x + w, y: y, ex: t.x + w + R_STUB, ey: y, dir: 0, inDir: 2 }
+    ];
+  };
+  EKEditor.prototype.rUniq = function (arr) {
+    arr.sort(function (a, b) { return a - b; });
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      if (!out.length || arr[i] - out[out.length - 1] > 0.7) out.push(+arr[i].toFixed(2));
+    }
+    return out;
+  };
+  EKEditor.prototype.rIdxOf = function (arr, v) {
+    var best = -1, bd = 0.75;
+    for (var i = 0; i < arr.length; i++) {
+      var d = Math.abs(arr[i] - v);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  };
+  EKEditor.prototype.rSimplify = function (pts) {
+    var clean = [], i;
+    for (i = 0; i < pts.length; i++) {
+      var q = pts[i];
+      if (clean.length && Math.abs(clean[clean.length - 1].x - q.x) < 0.01 &&
+          Math.abs(clean[clean.length - 1].y - q.y) < 0.01) continue;
+      clean.push(q);
+    }
+    if (clean.length < 3) return clean;
+    var out = [clean[0]];
+    for (i = 1; i < clean.length - 1; i++) {
+      var a = out[out.length - 1], b = clean[i], c = clean[i + 1];
+      var colX = Math.abs(a.x - b.x) < 0.01 && Math.abs(b.x - c.x) < 0.01;
+      var colY = Math.abs(a.y - b.y) < 0.01 && Math.abs(b.y - c.y) < 0.01;
+      if (!colX && !colY) out.push(b);
+    }
+    out.push(clean[clean.length - 1]);
+    return out;
+  };
+  // a háló felépítése: táblák körüli sávok, mezősorok, külső kerülő sávok
+  EKEditor.prototype.rGrid = function () {
+    var ts = this.rstate.tables, i, j, xs = [], ys = [], infl = [];
+    if (!ts.length) return null;
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (i = 0; i < ts.length; i++) {
+      var t = ts[i], b = this.tableBox(t), w = b.w, h = b.h;
+      infl.push({ minX: b.minX - R_CLR, minY: b.minY - R_CLR,
+                  maxX: b.maxX + R_CLR, maxY: b.maxY + R_CLR });
+      minX = Math.min(minX, b.minX); minY = Math.min(minY, b.minY);
+      maxX = Math.max(maxX, b.maxX); maxY = Math.max(maxY, b.maxY);
+      xs.push(t.x - R_STUB, t.x - R_CLR, t.x + w + R_CLR, t.x + w + R_STUB);
+      ys.push(t.y - R_STUB, t.y - R_CLR, t.y + h + R_CLR, t.y + h + R_STUB);
+      for (j = 0; j < t.fields.length; j++)
+        ys.push(t.y + R_HEAD + j * R_ROW + R_ROW / 2);
+    }
+    for (i = 0; i < 6; i++) {
+      var off = R_STUB + i * 15;
+      xs.push(minX - off, maxX + off);
+      ys.push(minY - off, maxY + off);
+    }
+    xs = this.rUniq(xs); ys = this.rUniq(ys);
+    var nx = xs.length, ny = ys.length, n = nx * ny, k;
+    function inside(x, y) {
+      for (k = 0; k < infl.length; k++) {
+        var b = infl[k];
+        if (x > b.minX + 0.01 && x < b.maxX - 0.01 &&
+            y > b.minY + 0.01 && y < b.maxY - 0.01) return true;
+      }
+      return false;
+    }
+    function blocked(x1, y1, x2, y2) {
+      var horiz = Math.abs(y1 - y2) < 1e-6;
+      for (k = 0; k < infl.length; k++) {
+        var b = infl[k];
+        if (horiz) {
+          if (y1 > b.minY + 0.01 && y1 < b.maxY - 0.01 &&
+              Math.max(x1, x2) > b.minX + 0.01 && Math.min(x1, x2) < b.maxX - 0.01) return true;
+        } else {
+          if (x1 > b.minX + 0.01 && x1 < b.maxX - 0.01 &&
+              Math.max(y1, y2) > b.minY + 0.01 && Math.min(y1, y2) < b.maxY - 0.01) return true;
+        }
+      }
+      return false;
+    }
+    var free = new Uint8Array(n), ix, iy, p;
+    for (iy = 0; iy < ny; iy++) for (ix = 0; ix < nx; ix++)
+      free[iy * nx + ix] = inside(xs[ix], ys[iy]) ? 0 : 1;
+    var hOk = new Uint8Array(ny * (nx - 1));
+    for (iy = 0; iy < ny; iy++) for (ix = 0; ix < nx - 1; ix++) {
+      p = iy * nx + ix;
+      hOk[iy * (nx - 1) + ix] = free[p] && free[p + 1] &&
+        !blocked(xs[ix], ys[iy], xs[ix + 1], ys[iy]) ? 1 : 0;
+    }
+    var vOk = new Uint8Array((ny - 1) * nx);
+    for (iy = 0; iy < ny - 1; iy++) for (ix = 0; ix < nx; ix++) {
+      p = iy * nx + ix;
+      vOk[iy * nx + ix] = free[p] && free[p + nx] &&
+        !blocked(xs[ix], ys[iy], xs[ix], ys[iy + 1]) ? 1 : 0;
+    }
+    return { xs: xs, ys: ys, nx: nx, ny: ny, n: n, free: free,
+             hOk: hOk, vOk: vOk, segs: [] };
+  };
+  // egy hálószakasz büntetése a már kirajzolt vonalakhoz képest
+  EKEditor.prototype.rSegPen = function (x1, y1, x2, y2, segs) {
+    var pen = 0, horiz = Math.abs(y2 - y1) < 1e-6, i;
+    for (i = 0; i < segs.length; i++) {
+      var s = segs[i], sh = Math.abs(s.y2 - s.y1) < 1e-6;
+      if (horiz && sh) {
+        var dy = Math.abs(s.y1 - y1);
+        if (dy < 9.01) {
+          var ov = Math.min(Math.max(x1, x2), Math.max(s.x1, s.x2)) -
+                   Math.max(Math.min(x1, x2), Math.min(s.x1, s.x2));
+          if (ov > 0.01) pen += dy < 0.8 ? R_OVERLAP * ov : R_NEAR * ov;
+        }
+      } else if (!horiz && !sh) {
+        var dx = Math.abs(s.x1 - x1);
+        if (dx < 9.01) {
+          var ov2 = Math.min(Math.max(y1, y2), Math.max(s.y1, s.y2)) -
+                    Math.max(Math.min(y1, y2), Math.min(s.y1, s.y2));
+          if (ov2 > 0.01) pen += dx < 0.8 ? R_OVERLAP * ov2 : R_NEAR * ov2;
+        }
+      } else if (horiz) {
+        if (s.x1 >= Math.min(x1, x2) - 0.01 && s.x1 <= Math.max(x1, x2) + 0.01 &&
+            y1 >= Math.min(s.y1, s.y2) - 0.01 && y1 <= Math.max(s.y1, s.y2) + 0.01)
+          pen += R_CROSS;
+      } else {
+        if (x1 >= Math.min(s.x1, s.x2) - 0.01 && x1 <= Math.max(s.x1, s.x2) + 0.01 &&
+            s.y1 >= Math.min(y1, y2) - 0.01 && s.y1 <= Math.max(y1, y2) + 0.01)
+          pen += R_CROSS;
+      }
+    }
+    return pen;
+  };
+  // A* keresés a hálón (állapot: hálópont + haladási irány, kanyar-költséggel)
+  EKEditor.prototype.rSearch = function (g, pa, pb, segs) {
+    var xs = g.xs, ys = g.ys, nx = g.nx, ny = g.ny, n = g.n;
+    var sIx = this.rIdxOf(xs, pa.ex), sIy = this.rIdxOf(ys, pa.ey);
+    var tIx = this.rIdxOf(xs, pb.ex), tIy = this.rIdxOf(ys, pb.ey);
+    if (sIx < 0 || sIy < 0 || tIx < 0 || tIy < 0) return null;
+    var sn = sIy * nx + sIx, tn = tIy * nx + tIx;
+    if (!g.free[sn] || !g.free[tn] || g.n === 0) return null;
+    var k, ix, iy;
+    var hPen = null, vPen = null;
+    if (segs.length) {
+      hPen = new Float64Array(ny * (nx - 1));
+      for (iy = 0; iy < ny; iy++) for (ix = 0; ix < nx - 1; ix++) {
+        k = iy * (nx - 1) + ix;
+        if (g.hOk[k]) hPen[k] = this.rSegPen(xs[ix], ys[iy], xs[ix + 1], ys[iy], segs);
+      }
+      vPen = new Float64Array((ny - 1) * nx);
+      for (iy = 0; iy < ny - 1; iy++) for (ix = 0; ix < nx; ix++) {
+        k = iy * nx + ix;
+        if (g.vOk[k]) vPen[k] = this.rSegPen(xs[ix], ys[iy], xs[ix], ys[iy + 1], segs);
+      }
+    }
+    var NS = n * 4;
+    var dist = new Float64Array(NS), par = new Int32Array(NS), done = new Uint8Array(NS);
+    for (k = 0; k < NS; k++) { dist[k] = Infinity; par[k] = -1; }
+    var startState = sn * 4 + pa.dir, goalState = tn * 4 + pb.inDir;
+    var hIx = [], hF = [];
+    function push(id, f) {
+      var i = hIx.length; hIx.push(id); hF.push(f);
+      while (i > 0) {
+        var p = (i - 1) >> 1;
+        if (hF[p] <= hF[i]) break;
+        var ti = hIx[p]; hIx[p] = hIx[i]; hIx[i] = ti;
+        var tf = hF[p]; hF[p] = hF[i]; hF[i] = tf;
+        i = p;
+      }
+    }
+    function pop() {
+      var top = hIx[0], li = hIx.pop(), lf = hF.pop();
+      if (hIx.length) {
+        hIx[0] = li; hF[0] = lf;
+        var i = 0, len = hIx.length;
+        for (;;) {
+          var l = i * 2 + 1, r = l + 1, m = i;
+          if (l < len && hF[l] < hF[m]) m = l;
+          if (r < len && hF[r] < hF[m]) m = r;
+          if (m === i) break;
+          var ti = hIx[m]; hIx[m] = hIx[i]; hIx[i] = ti;
+          var tf = hF[m]; hF[m] = hF[i]; hF[i] = tf;
+          i = m;
+        }
+      }
+      return top;
+    }
+    var gx = xs[tIx], gy = ys[tIy];
+    function heur(node) {
+      return Math.abs(xs[node % nx] - gx) + Math.abs(ys[(node / nx) | 0] - gy);
+    }
+    dist[startState] = 0;
+    push(startState, heur(sn));
+    while (hIx.length) {
+      var st = pop();
+      if (done[st]) continue;
+      done[st] = 1;
+      if (st === goalState) break;
+      var node = st >> 2, d = st & 3;
+      ix = node % nx; iy = (node / nx) | 0;
+      var base = dist[st], nd, nnode, step, pen, si, c, ns;
+      for (nd = 0; nd < 4; nd++) {
+        if (nd === ((d + 2) & 3)) continue;
+        pen = 0;
+        if (nd === 0) {
+          if (ix >= nx - 1) continue;
+          si = iy * (nx - 1) + ix;
+          if (!g.hOk[si]) continue;
+          nnode = node + 1; step = xs[ix + 1] - xs[ix];
+          if (hPen) pen = hPen[si];
+        } else if (nd === 2) {
+          if (ix <= 0) continue;
+          si = iy * (nx - 1) + ix - 1;
+          if (!g.hOk[si]) continue;
+          nnode = node - 1; step = xs[ix] - xs[ix - 1];
+          if (hPen) pen = hPen[si];
+        } else if (nd === 1) {
+          if (iy >= ny - 1) continue;
+          si = iy * nx + ix;
+          if (!g.vOk[si]) continue;
+          nnode = node + nx; step = ys[iy + 1] - ys[iy];
+          if (vPen) pen = vPen[si];
+        } else {
+          if (iy <= 0) continue;
+          si = (iy - 1) * nx + ix;
+          if (!g.vOk[si]) continue;
+          nnode = node - nx; step = ys[iy] - ys[iy - 1];
+          if (vPen) pen = vPen[si];
+        }
+        c = base + step + pen + (nd !== d ? R_BEND : 0);
+        ns = nnode * 4 + nd;
+        if (c < dist[ns] - 1e-9) {
+          dist[ns] = c;
+          par[ns] = st;
+          push(ns, c + heur(nnode));
+        }
+      }
+    }
+    if (dist[goalState] === Infinity) return null;
+    var seq = [], cur = goalState, guard = 0;
+    while (cur !== -1 && guard++ < 40000) {
+      seq.push(cur >> 2);
+      cur = par[cur];
+    }
+    seq.reverse();
+    return { nodes: seq, cost: dist[goalState] };
+  };
+  EKEditor.prototype.rRouteEdge = function (g, e) {
     var ta = this.rtable(e.a), tb = this.rtable(e.b);
-    if (!ta || !tb) return null;
-    var wa = this.tableWidth(ta), ha = this.tableHeight(ta);
-    var wb = this.tableWidth(tb), hb = this.tableHeight(tb);
-    var ca = { x: ta.x + wa / 2, y: ta.y + ha / 2 };
-    var cb = { x: tb.x + wb / 2, y: tb.y + hb / 2 };
-    var dx = cb.x - ca.x, dy = cb.y - ca.y, L = Math.hypot(dx, dy) || 1;
-    var ux = dx / L, uy = dy / L;
-    var pA = this.rectExit(ta, ux, uy);
-    var pB = this.rectExit(tb, -ux, -uy);
-    var nx = -uy, ny = ux;
-    var pi = this.redgePair(e);
-    var off = pi ? (pi.idx - (pi.count - 1) / 2) * 26 : 0;
-    pA = { x: pA.x + nx * off, y: pA.y + ny * off };
-    pB = { x: pB.x + nx * off, y: pB.y + ny * off };
-    return { pA: pA, pB: pB, ux: ux, uy: uy, nx: nx, ny: ny,
-             L: Math.hypot(pB.x - pA.x, pB.y - pA.y) };
+    var fa = this.rFieldOf(ta, e.aField), fb = this.rFieldOf(tb, e.bField);
+    if (!ta || !tb || !fa || !fb) return null;
+    var pA = this.rPorts(ta, fa), pB = this.rPorts(tb, fb);
+    var best = null, i, j, res;
+    for (i = 0; i < pA.length; i++) {
+      for (j = 0; j < pB.length; j++) {
+        res = this.rSearch(g, pA[i], pB[j], g.segs);
+        if (res) {
+          // a tábla melletti kifutó szakasz ütközését is büntetjük
+          var pen = this.rSegPen(pA[i].x, pA[i].y, pA[i].ex, pA[i].ey, g.segs) +
+                    this.rSegPen(pB[j].x, pB[j].y, pB[j].ex, pB[j].ey, g.segs);
+          var total = res.cost + pen;
+          if (!best || total < best.cost - 0.01)
+            best = { cost: total, nodes: res.nodes, pa: pA[i], pb: pB[j] };
+        }
+      }
+    }
+    if (!best) return null;
+    var pts = [{ x: best.pa.x, y: best.pa.y }];
+    var nx = g.nx;
+    for (i = 0; i < best.nodes.length; i++) {
+      var nd = best.nodes[i];
+      pts.push({ x: g.xs[nd % nx], y: g.ys[(nd / nx) | 0] });
+    }
+    pts.push({ x: best.pb.x, y: best.pb.y });
+    var full = this.rSimplify(pts);
+    var gs = this.rSimplify(pts.slice(1, pts.length - 1));
+    var k;
+    for (k = 1; k < gs.length; k++) {
+      g.segs.push({ x1: gs[k - 1].x, y1: gs[k - 1].y, x2: gs[k].x, y2: gs[k].y });
+    }
+    // a tábla melletti kifutó szakaszok is foglaltak a következő vonalaknak
+    if (full.length > 1) {
+      g.segs.push({ x1: full[0].x, y1: full[0].y, x2: full[1].x, y2: full[1].y });
+      g.segs.push({ x1: full[full.length - 2].x, y1: full[full.length - 2].y,
+                    x2: full[full.length - 1].x, y2: full[full.length - 1].y });
+    }
+    var n = full.length;
+    function unit(a, b) {
+      var dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
+      return { x: dx / L, y: dy / L };
+    }
+    var ua = unit(full[0], full[1]), ub = unit(full[n - 1], full[n - 2]);
+    return {
+      pts: full,
+      ends: {
+        a: { x: full[0].x, y: full[0].y, ox: ua.x, oy: ua.y },
+        b: { x: full[n - 1].x, y: full[n - 1].y, ox: ub.x, oy: ub.y }
+      }
+    };
+  };
+  // tartalék útvonal, ha a hálón nem található út (pl. nagyon szűk rés)
+  EKEditor.prototype.rFallbackEdge = function (e) {
+    var ta = this.rtable(e.a), tb = this.rtable(e.b);
+    var fa = this.rFieldOf(ta, e.aField), fb = this.rFieldOf(tb, e.bField);
+    if (!ta || !tb || !fa || !fb) return null;
+    var cA = ta.x + this.tableWidth(ta) / 2, cB = tb.x + this.tableWidth(tb) / 2;
+    var pA = this.rPorts(ta, fa)[cA <= cB ? 1 : 0];
+    var pB = this.rPorts(tb, fb)[cA <= cB ? 0 : 1];
+    var midX = (pA.ex + pB.ex) / 2;
+    var pts = this.rSimplify([
+      { x: pA.x, y: pA.y }, { x: pA.ex, y: pA.ey },
+      { x: midX, y: pA.ey }, { x: midX, y: pB.ey },
+      { x: pB.ex, y: pB.ey }, { x: pB.x, y: pB.y }
+    ]);
+    var n = pts.length;
+    function unit(a, b) {
+      var dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
+      return { x: dx / L, y: dy / L };
+    }
+    var ua = unit(pts[0], pts[1]), ub = unit(pts[n - 1], pts[n - 2]);
+    return {
+      pts: pts,
+      ends: {
+        a: { x: pts[0].x, y: pts[0].y, ox: ua.x, oy: ua.y },
+        b: { x: pts[n - 1].x, y: pts[n - 1].y, ox: ub.x, oy: ub.y }
+      }
+    };
+  };
+  EKEditor.prototype.rRouteKey = function () {
+    var rs = this.rstate, parts = [], i, j;
+    for (i = 0; i < rs.tables.length; i++) {
+      var t = rs.tables[i], fp = [];
+      for (j = 0; j < t.fields.length; j++) {
+        var f = t.fields[j];
+        fp.push(f.id + "," + f.name + "," + f.type + "," + (f.pk ? 1 : 0) + (f.fk ? 1 : 0));
+      }
+      parts.push(t.id + ":" + t.name + ":" + t.x + "," + t.y + ":" + fp.join(";"));
+    }
+    parts.push("|");
+    for (i = 0; i < rs.edges.length; i++) {
+      var e = rs.edges[i];
+      parts.push(e.id + ":" + e.a + "." + e.aField + ">" + e.b + "." + e.bField);
+    }
+    return parts.join("|");
+  };
+  EKEditor.prototype.routeAllR = function () {
+    var rs = this.rstate, out = {}, i;
+    var key = this.rRouteKey();
+    if (rs._routeKey === key && rs._routes) return rs._routes;
+    if (!rs.tables.length || !rs.edges.length) {
+      rs._routeKey = key; rs._routes = out; return out;
+    }
+    var g = this.rGrid();
+    if (!g) { rs._routeKey = key; rs._routes = out; return out; }
+    var self = this, es = rs.edges.slice();
+    function span(e) {
+      var ta = self.rtable(e.a), tb = self.rtable(e.b);
+      var fa = self.rFieldOf(ta, e.aField), fb = self.rFieldOf(tb, e.bField);
+      if (!ta || !tb || !fa || !fb) return 1e9;
+      var ya = ta.y + R_HEAD + ta.fields.indexOf(fa) * R_ROW + R_ROW / 2;
+      var yb = tb.y + R_HEAD + tb.fields.indexOf(fb) * R_ROW + R_ROW / 2;
+      return Math.abs((ta.x + self.tableWidth(ta) / 2) - (tb.x + self.tableWidth(tb) / 2)) +
+             Math.abs(ya - yb);
+    }
+    es.sort(function (a, b) {
+      var d = span(a) - span(b);
+      if (Math.abs(d) > 0.5) return d;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
+    // rövidebb kapcsolatok előbb; a hosszabbak inkább megkerülik az ábrát
+    for (i = 0; i < es.length; i++) {
+      var r = this.rRouteEdge(g, es[i]) || this.rFallbackEdge(es[i]);
+      if (r) out[es[i].id] = r;
+    }
+    rs._routeKey = key; rs._routes = out;
+    return out;
   };
 
   /* --- R-modell rajzolás --- */
@@ -2484,8 +2908,12 @@
       fill: "url(#" + this.gridId + ")", "pointer-events": "none"
     }, world);
 
-    for (i = 0; i < rs.edges.length; i++) this.drawREdge(rs.edges[i]);
+    var routes = this.routeAllR();
+    for (i = 0; i < rs.edges.length; i++) {
+      if (routes[rs.edges[i].id]) this.drawREdge(rs.edges[i], routes[rs.edges[i].id]);
+    }
     for (i = 0; i < rs.tables.length; i++) this.drawTable(rs.tables[i]);
+    if (rs.mode === "link") this.drawRLinkHandles();
 
     this.empty.style.display = rs.tables.length ? "none" : "flex";
     this.zoomLbl.textContent = Math.round(rs.zoom * 100) + "%";
@@ -2514,36 +2942,58 @@
     }.bind(this));
   };
 
-  EKEditor.prototype.drawREdge = function (e) {
-    var gm = this.redgeGeom(e);
-    if (!gm) return;
+  EKEditor.prototype.rRoundPath = function (pts, r) {
+    if (!pts || pts.length < 2) return "";
+    var d = "M" + fmt(pts[0].x) + "," + fmt(pts[0].y), i;
+    for (i = 1; i < pts.length - 1; i++) {
+      var p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
+      var v1x = p1.x - p0.x, v1y = p1.y - p0.y, l1 = Math.hypot(v1x, v1y) || 1;
+      var v2x = p2.x - p1.x, v2y = p2.y - p1.y, l2 = Math.hypot(v2x, v2y) || 1;
+      var rr = Math.min(r, l1 / 2, l2 / 2);
+      var ax = p1.x - v1x / l1 * rr, ay = p1.y - v1y / l1 * rr;
+      var bx = p1.x + v2x / l2 * rr, by = p1.y + v2y / l2 * rr;
+      d += " L" + fmt(ax) + "," + fmt(ay) + " Q" + fmt(p1.x) + "," + fmt(p1.y) +
+           " " + fmt(bx) + "," + fmt(by);
+    }
+    var pe = pts[pts.length - 1];
+    d += " L" + fmt(pe.x) + "," + fmt(pe.y);
+    return d;
+  };
+  EKEditor.prototype.rEndMarkD = function (end, many) {
+    var x = end.x, y = end.y, ox = end.ox, oy = end.oy;
+    var px = -oy, py = ox;
+    if (many) {
+      // varjúláb: a tábla felé szétnyíló három ág (több felé)
+      var ax = x + ox * 15, ay = y + oy * 15;
+      var fx = x + ox * 1.5, fy = y + oy * 1.5;
+      return "M" + fmt(ax) + "," + fmt(ay) + " L" + fmt(fx) + "," + fmt(fy) +
+        " M" + fmt(ax) + "," + fmt(ay) + " L" + fmt(fx + px * 7) + "," + fmt(fy + py * 7) +
+        " M" + fmt(ax) + "," + fmt(ay) + " L" + fmt(fx - px * 7) + "," + fmt(fy - py * 7);
+    }
+    // egy felé: merőleges vonás a vonalon
+    var bx = x + ox * 9, by = y + oy * 9;
+    return "M" + fmt(bx + px * 7) + "," + fmt(by + py * 7) +
+      " L" + fmt(bx - px * 7) + "," + fmt(by - py * 7);
+  };
+  EKEditor.prototype.drawREdge = function (e, route) {
+    if (!route) return;
     var selected = this.isSel("redge", e.id);
     var g = mk("g", { class: "redge" + (selected ? " sel" : "") }, this.world);
     g.addEventListener("pointerdown", function (ev) {
       ev.stopPropagation();
       this.select({ kind: "redge", id: e.id });
     }.bind(this));
-
-    mk("line", {
-      class: "redge-line", x1: gm.pA.x, y1: gm.pA.y,
-      x2: gm.pB.x, y2: gm.pB.y
+    var d = this.rRoundPath(route.pts, 9);
+    mk("path", { class: "redge-line", d: d }, g);
+    mk("path", { class: "redge-mark", d: this.rEndMarkD(route.ends.a, e.aCard === "\u221e") }, g);
+    mk("path", { class: "redge-mark", d: this.rEndMarkD(route.ends.b, e.bCard === "\u221e") }, g);
+    mk("path", {
+      class: "hit", d: d, "data-kind": "redge", "data-id": e.id,
+      "data-tip": "rrel", "stroke-width": 16
     }, g);
-    mk("line", {
-      class: "hit", x1: gm.pA.x, y1: gm.pA.y, x2: gm.pB.x, y2: gm.pB.y,
-      "stroke-width": 18, "data-kind": "redge", "data-id": e.id,
-      "data-tip": "rrel"
-    }, g);
-
-    // számosságok: 1 az egyik, ∞ a másik tábla felőli oldalon
-    var L = gm.L || 1;
-    var tA = Math.min(0.5, Math.max(0.16, 20 / L));
-    var tB = 1 - tA;
-    var nX = gm.nx, nY = gm.ny;
-    if (nY > 0) { nX = -nX; nY = -nY; }
-    var off = 14;
-    var dx = gm.pB.x - gm.pA.x, dy = gm.pB.y - gm.pA.y;
-    var pa = { x: gm.pA.x + dx * tA + nX * off, y: gm.pA.y + dy * tA + nY * off };
-    var pb = { x: gm.pA.x + dx * tB + nX * off, y: gm.pA.y + dy * tB + nY * off };
+    var ea = route.ends.a, eb = route.ends.b;
+    var pa = { x: ea.x + ea.ox * 13, y: ea.y + ea.oy * 13 - 12 };
+    var pb = { x: eb.x + eb.ox * 13, y: eb.y + eb.oy * 13 - 12 };
     this.drawRCard(g, e, "a", pa, e.aCard || "1");
     this.drawRCard(g, e, "b", pb, e.bCard || "\u221e");
   };
@@ -2646,7 +3096,13 @@
 
       (function (table, field) {
         function pick(ev) {
-          if (this.rstate.mode === "link") { this.startLinkR(table, ev); return; }
+          if (this.rstate.mode === "link") {
+            var pw = this.toWorld(ev.clientX, ev.clientY);
+            var ports = this.rPorts(table, field);
+            var side = pw.x < table.x + this.tableWidth(table) / 2 ? 0 : 1;
+            this.startLinkR(table, ev, field, ports[side]);
+            return;
+          }
           ev.stopPropagation();
           if (this.isDouble("rfield", field.id)) {
             this.select({ kind: "rfield", id: field.id, owner: table.id });
@@ -2664,16 +3120,42 @@
         }.bind(this));
       }).call(this, t, f);
     }
+  };
 
-    if (this.rstate.mode === "link") {
-      var handle = mk("circle", {
-        class: "link-handle", cx: x + w - 12, cy: y + R_HEAD / 2, r: 7,
-        fill: "#7ee787", stroke: "#04212e", "stroke-width": 2
-      }, this.world);
-      handle.addEventListener("pointerdown", function (ev) {
-        ev.stopPropagation();
-        this.startLinkR(t, ev);
-      }.bind(this));
+  // Kapcsolat módban: zöld fogópontok a táblák fejlécében és minden mező két végén.
+  EKEditor.prototype.drawRLinkHandles = function () {
+    var rs = this.rstate, i, j, k;
+    for (i = 0; i < rs.tables.length; i++) {
+      (function (self, t) {
+        var w = self.tableWidth(t);
+        var h = mk("circle", {
+          class: "link-handle", cx: t.x + w - 12, cy: t.y + R_HEAD / 2, r: 7,
+          fill: "#7ee787", stroke: "#04212e", "stroke-width": 2,
+          "data-handle": "table", "data-tip": "rlink"
+        }, self.world);
+        h.addEventListener("pointerdown", function (ev) {
+          ev.stopPropagation();
+          self.startLinkR(t, ev);
+        });
+        for (j = 0; j < t.fields.length; j++) {
+          (function (f) {
+            var ports = self.rPorts(t, f);
+            for (k = 0; k < ports.length; k++) {
+              (function (port) {
+                var c = mk("circle", {
+                  class: "link-handle", cx: port.x, cy: port.y, r: 5.5,
+                  fill: "#7ee787", stroke: "#04212e", "stroke-width": 2,
+                  "data-handle": "field", "data-field": f.id, "data-tip": "rlink"
+                }, self.world);
+                c.addEventListener("pointerdown", function (ev) {
+                  ev.stopPropagation();
+                  self.startLinkR(t, ev, f, port);
+                });
+              })(ports[k]);
+            }
+          })(t.fields[j]);
+        }
+      })(this, rs.tables[i]);
     }
   };
 
@@ -2809,12 +3291,22 @@
       for (i = 0; i < rs.tables.length; i++) {
         for (j = 0; j < rs.tables[i].fields.length; j++) {
           var f = rs.tables[i].fields[j];
-          if (f.ref === sel.id) delete f.ref;
+          if (f.ref === sel.id) { delete f.ref; delete f.refField; }
         }
       }
     } else if (sel.kind === "rfield") {
       var t = this.rtable(sel.owner);
       if (t) t.fields = t.fields.filter(function (f) { return f.id !== sel.id; });
+      rs.edges = rs.edges.filter(function (e) {
+        return !((e.a === sel.owner && e.aField === sel.id) ||
+                 (e.b === sel.owner && e.bField === sel.id));
+      });
+      for (i = 0; i < rs.tables.length; i++) {
+        for (j = 0; j < rs.tables[i].fields.length; j++) {
+          var rf = rs.tables[i].fields[j];
+          if (rf.refField === sel.id) delete rf.refField;
+        }
+      }
     } else if (sel.kind === "redge") {
       rs.edges = rs.edges.filter(function (e) { return e.id !== sel.id; });
     }
@@ -2855,14 +3347,19 @@
     };
     this.capture(ev);
   };
-  EKEditor.prototype.startLinkR = function (table, ev) {
+  EKEditor.prototype.startLinkR = function (table, ev, field, port) {
     if (this.state.spaceDown) return;
     ev.stopPropagation();
-    this.select({ kind: "rtable", id: table.id });
     var w = this.tableWidth(table), h = this.tableHeight(table);
-    var cx = table.x + w / 2, cy = table.y + h / 2;
+    var fa = field || null;
+    var sx, sy;
+    if (port) { sx = port.x; sy = port.y; }
+    else { sx = table.x + w - 12; sy = table.y + R_HEAD / 2; }
+    if (fa) this.select({ kind: "rfield", id: fa.id, owner: table.id });
+    else this.select({ kind: "rtable", id: table.id });
     this.rstate.drag = {
-      kind: "rlink", a: table, sx: cx, sy: cy, x: cx, y: cy
+      kind: "rlink", a: table, aField: fa ? fa.id : null,
+      fromHeader: !fa, sx: sx, sy: sy, x: sx, y: sy
     };
     this.capture(ev);
   };
@@ -2871,7 +3368,7 @@
   EKEditor.prototype.serializeR = function () {
     var rs = this.rstate;
     return {
-      version: 1,
+      version: 2,
       tables: rs.tables,
       edges: rs.edges,
       nextId: rs.nextId
@@ -2904,7 +3401,23 @@
         if (!f.type) f.type = "VARCHAR(100)";
         f.pk = !!f.pk;
         f.fk = !!f.fk;
-        if (!f.fk) delete f.ref;
+        if (!f.fk) { delete f.ref; delete f.refField; }
+      }
+    }
+    for (i = 0; i < rs.tables.length; i++) {
+      for (j = 0; j < rs.tables[i].fields.length; j++) {
+        var ff = rs.tables[i].fields[j];
+        if (ff.ref) {
+          var rt = this.rtable(ff.ref);
+          if (!rt) { delete ff.ref; delete ff.refField; }
+          else if (ff.refField && !this.rFieldOf(rt, ff.refField)) delete ff.refField;
+          else if (!ff.refField) {
+            var rpk = this.rDefField(rt, "one", null);
+            if (rpk) ff.refField = rpk.id;
+          }
+        } else {
+          delete ff.refField;
+        }
       }
     }
     for (i = 0; i < rs.edges.length; i++) {
@@ -2913,14 +3426,12 @@
       if (!e.a || !e.b || e.a === e.b || !this.rtable(e.a) || !this.rtable(e.b)) {
         rs.edges.splice(i, 1); i--; continue;
       }
+      var ta = this.rtable(e.a), tb = this.rtable(e.b);
+      var fa = this.rFieldOf(ta, e.aField), fb = this.rFieldOf(tb, e.bField);
+      if (!fa) { fa = this.rDefField(ta, "one", tb); e.aField = fa ? fa.id : null; }
+      if (!fb) { fb = this.rDefField(tb, "many", ta); e.bField = fb ? fb.id : null; }
       e.aCard = RCARDS.indexOf(e.aCard) >= 0 ? e.aCard : "1";
       e.bCard = RCARDS.indexOf(e.bCard) >= 0 ? e.bCard : "\u221e";
-    }
-    for (i = 0; i < rs.tables.length; i++) {
-      for (j = 0; j < rs.tables[i].fields.length; j++) {
-        var ff = rs.tables[i].fields[j];
-        if (ff.ref && !this.rtable(ff.ref)) delete ff.ref;
-      }
     }
     var max = 0;
     var scan = function (id) {
@@ -2967,16 +3478,18 @@
     var t3 = {
       id: this.uidR(), name: "Felvétel", x: 540, y: 280,
       fields: [
-        { id: this.uidR(), name: "hallgato_id", type: "INT", pk: true, fk: true, ref: t1.id },
-        { id: this.uidR(), name: "kurzus_id", type: "INT", pk: true, fk: true, ref: t2.id },
+        { id: this.uidR(), name: "hallgato_id", type: "INT", pk: true, fk: true, ref: t1.id, refField: t1.fields[0].id },
+        { id: this.uidR(), name: "kurzus_id", type: "INT", pk: true, fk: true, ref: t2.id, refField: t2.fields[0].id },
         { id: this.uidR(), name: "jegy", type: "INT", pk: false, fk: false },
         { id: this.uidR(), name: "félév", type: "VARCHAR(10)", pk: false, fk: false }
       ]
     };
     this.rstate.tables = [t1, t2, t3];
     this.rstate.edges = [
-      { id: this.uidR(), a: t1.id, b: t3.id, aCard: "1", bCard: "\u221e" },
-      { id: this.uidR(), a: t2.id, b: t3.id, aCard: "1", bCard: "\u221e" }
+      { id: this.uidR(), a: t1.id, aField: t1.fields[0].id, b: t3.id, bField: t3.fields[0].id,
+        aCard: "1", bCard: "\u221e" },
+      { id: this.uidR(), a: t2.id, aField: t2.fields[0].id, b: t3.id, bField: t3.fields[1].id,
+        aCard: "1", bCard: "\u221e" }
     ];
     this.rstate.selected = null;
   };
@@ -2987,6 +3500,18 @@
     return RCARDS.map(function (c) {
       return '<option value="' + c + '"' + (c === v ? " selected" : "") + ">" + c + "</option>";
     }).join("");
+  };
+  EKEditor.prototype.fieldOptionsR = function (t, selectedId) {
+    var fs = (t && t.fields) || [], i, has = false, out = "";
+    for (i = 0; i < fs.length; i++) if (fs[i].id === selectedId) has = true;
+    if (!fs.length) return '<option value="">– nincs mező –</option>';
+    if (!has) out += '<option value="">– nincs –</option>';
+    for (i = 0; i < fs.length; i++) {
+      var f = fs[i];
+      out += '<option value="' + esc(f.id) + '"' + (f.id === selectedId ? " selected" : "") + ">" +
+        esc(f.name) + (f.pk ? " (PK)" : "") + (f.fk ? " (FK)" : "") + "</option>";
+    }
+    return out;
   };
   EKEditor.prototype.renderPropsR = function () {
     var rs = this.rstate, box = this.props, sel = rs.selected;
@@ -3040,6 +3565,7 @@
         return '<option value="' + esc(x.id) + '"' + (f.ref === x.id ? " selected" : "") + '>' +
           esc(x.name) + '</option>';
       }).join("");
+      var refTable = f.ref ? this.rtable(f.ref) : null;
       box.innerHTML =
         '<table>' +
         '<tr><td>Mező neve</td><td></td></tr>' +
@@ -3052,6 +3578,8 @@
         '<tr><td>Idegen kulcs (FK)</td><td><input type="checkbox" data-f="ffk"' +
           (f.fk ? " checked" : "") + '></td></tr>' +
         (f.fk ? '<tr><td>Hivatkozott tábla</td><td><select data-f="fref">' + refOpts + '</select></td></tr>' : '') +
+        (f.fk && refTable ? '<tr><td>Hivatkozott mező</td><td><select data-f="frefField">' +
+          this.fieldOptionsR(refTable, f.refField) + '</select></td></tr>' : '') +
         '<tr><td>Tábla</td><td>' + esc(owner.name) + '</td></tr>' +
         '</table>' +
         '<datalist id="ek-rtypes-' + this.id + '">' + RTYPES.map(function (x) {
@@ -3075,12 +3603,23 @@
       }.bind(this);
       box.querySelector('[data-f="ffk"]').onchange = function (ev) {
         f.fk = ev.target.checked;
-        if (!f.fk) delete f.ref;
+        if (!f.fk) { delete f.ref; delete f.refField; }
         this.touch(); this.render(); this.renderProps();
       }.bind(this);
       var fr = box.querySelector('[data-f="fref"]');
       if (fr) fr.onchange = function (ev) {
-        if (ev.target.value) f.ref = ev.target.value; else delete f.ref;
+        if (ev.target.value) {
+          f.ref = ev.target.value;
+          var rt = this.rtable(f.ref);
+          var pkf = rt && this.rDefField(rt, "one", null);
+          f.refField = pkf ? pkf.id : null;
+          if (!f.refField) delete f.refField;
+        } else { delete f.ref; delete f.refField; }
+        this.touch(); this.render(); this.renderProps();
+      }.bind(this);
+      var frf = box.querySelector('[data-f="frefField"]');
+      if (frf) frf.onchange = function (ev) {
+        if (ev.target.value) f.refField = ev.target.value; else delete f.refField;
         this.touch(); this.render(); this.renderProps();
       }.bind(this);
       box.querySelector('[data-act="del"]').onclick = this.deleteSelected.bind(this);
@@ -3091,28 +3630,34 @@
       var ed = this.redge(sel.id);
       if (!ed) { this.select(null); return; }
       var ta = this.rtable(ed.a), tb = this.rtable(ed.b);
+      var fa = this.rFieldOf(ta, ed.aField), fb = this.rFieldOf(tb, ed.bField);
       var rowHtml = "";
       var selfE = this;
-      [["a", "A", ta, ed.aCard], ["b", "B", tb, ed.bCard]].forEach(function (it) {
+      [["a", "A", ta, ed.aField, ed.aCard], ["b", "B", tb, ed.bField, ed.bCard]].forEach(function (it) {
         rowHtml +=
           '<div class="endrow">' +
             '<span class="endtag">' + it[1] + '</span>' +
-            '<span class="endname">' + esc(it[2] ? it[2].name : "?") + '</span>' +
+            '<div class="endcol">' +
+              '<span class="endname">' + esc(it[2] ? it[2].name : "?") + '</span>' +
+              '<select data-f="' + it[0] + 'Field" title="Összekapcsolt mező">' +
+                selfE.fieldOptionsR(it[2], it[3]) + '</select>' +
+            '</div>' +
             '<select data-f="' + it[0] + 'Card" title="Számosság">' +
-              selfE.cardOptionsR(it[3]) + '</select>' +
+              selfE.cardOptionsR(it[4]) + '</select>' +
           '</div>';
       });
       box.innerHTML =
         '<div class="hint" style="margin:0 0 2px"><span class="typetag">' +
-          esc(ed.aCard) + ' : ' + esc(ed.bCard) + '</span> · két tábla kapcsolata</div>' +
+          esc(ed.aCard) + ' : ' + esc(ed.bCard) + '</span> · két mező kapcsolata</div>' +
         '<div class="ends">' + rowHtml + '</div>' +
         '<div class="dirbox" style="margin-top:10px">' +
-        '<div class="dirends"><span>' + esc(ta ? ta.name : "?") + '</span><b>' +
+        '<div class="dirends"><span>' + esc((ta ? ta.name : "?") + (fa ? "." + fa.name : "")) + '</span><b>' +
           esc(ed.aCard + ' : ' + ed.bCard) + '</b><span>' +
-          esc(tb ? tb.name : "?") + '</span></div>' +
+          esc((tb ? tb.name : "?") + (fb ? "." + fb.name : "")) + '</span></div>' +
         '<button data-act="swap">Irány megfordítása</button></div>' +
-        '<div class="hint" style="margin-top:8px">A vonalon lévő 1 / ∞ jelre kattintva is váltható a számosság. ' +
-          'Az 1 : ∞ azt jelenti, hogy az egyik tábla egy sorához a másik táblában több sor tartozhat (idegen kulcs).</div>' +
+        '<div class="hint" style="margin-top:8px">A vonal a kiválasztott két mezőből indul és oda fut be. ' +
+          'A varjúláb (több ágú jel) a „több” oldalt, a rövid vonalka az „egy” oldalt jelöli. ' +
+          'A vonalon lévő 1 / ∞ jelre kattintva is váltható a számosság.</div>' +
         '<div class="file-row" style="margin-top:10px"><button data-act="del">Törlés</button></div>';
       var selfC = this;
       ["a", "b"].forEach(function (k) {
@@ -3121,9 +3666,15 @@
           ed[k + "Card"] = ev.target.value;
           selfC.touch(); selfC.render(); selfC.renderProps();
         };
+        var sf = box.querySelector('[data-f="' + k + 'Field"]');
+        if (sf) sf.onchange = function (ev) {
+          ed[k + "Field"] = ev.target.value || null;
+          selfC.touch(); selfC.render(); selfC.renderProps();
+        };
       });
       box.querySelector('[data-act="swap"]').onclick = function () {
         var t = ed.a; ed.a = ed.b; ed.b = t;
+        t = ed.aField; ed.aField = ed.bField; ed.bField = t;
         t = ed.aCard; ed.aCard = ed.bCard; ed.bCard = t;
         this.touch(); this.render(); this.renderProps();
       }.bind(this);
@@ -3142,7 +3693,7 @@
     clone.removeAttribute("transform");
     var grid = clone.querySelector('rect[fill^="url("]');
     if (grid) grid.remove();
-    var hits = clone.querySelectorAll(".hit"), i;
+    var hits = clone.querySelectorAll(".hit, .link-handle"), i;
     for (i = 0; i < hits.length; i++) hits[i].remove();
     var sels = clone.querySelectorAll(".sel");
     for (i = 0; i < sels.length; i++) sels[i].classList.remove("sel");
@@ -3164,7 +3715,8 @@
       '.rbadge.pk text{fill:#a35c00}',
       '.rbadge.fk rect{fill:#e6f6ec;stroke:#1e7f4f}',
       '.rbadge.fk text{fill:#1e7f4f}',
-      '.redge-line{stroke:#4a7396;stroke-width:2;fill:none}',
+      '.redge-line{stroke:#4a7396;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}',
+      '.redge-mark{stroke:#4a7396;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}',
       '.rcard-lbl{fill:#16202b;font-size:15px;font-weight:700;text-anchor:middle;' +
         'dominant-baseline:middle;paint-order:stroke;stroke:#ffffff;stroke-width:5px;' +
         'stroke-linejoin:round}',
