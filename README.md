@@ -72,9 +72,10 @@ nincs más teendő.
   metódussal) tölthető be.
 - **Oldalsáv**: a blokkok – *Tulajdonságok*, *Jelmagyarázat*, *Állapot*, *Súgó*
   – fejléce melletti nyíl (fül) kattintásával külön-külön be- és kicsukhatók.
-  A *Tulajdonságok* fejlécében a **+** / **−** gomb a teljes oldalsáv
-  betűméretét állítja (a vászon nagyításához hasonlóan, % jelzéssel); a
-  beállítás és a blokkok állapota a böngészőben megmarad.
+  A *Tulajdonságok* blokk fejlécének első sorában csak a **+** / **−**
+  gomb van, alatta a *Tulajdonságok* felirat és a % jelzés; a gombok a
+  teljes oldalsáv betűméretét állítják (a vászon nagyításához hasonlóan);
+  a beállítás és a blokkok állapota a böngészőben megmarad.
 - **Vászon és oldalsáv mérete**: a kettő között látható jelre kattintva az
   egérrel megfogva jobbra-balra húzható (a vászon és az oldalsáv egymás
   rovására változik), vagy a jel fókuszban maradása után a **← / →**
