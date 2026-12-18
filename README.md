@@ -280,7 +280,8 @@ egyik modellt sem módosítja.
 
 ### Téma
 
-- Alapból **sötét** a felület; a fejléc **nap / hold** gombja világos témára vált.
+- Alapból **sötét** a felület; a fejléc **nap / hold** gombja világos témára vált
+  (a világos téma háttere halvány szürke, nem fehér, hogy ne legyen vakító).
 - A választott téma a böngészőben megmarad (`ek-editor-theme` kulcs).
 - A **JSON export mindig `"theme": "light"`** értéket ír, mert a fájlt
   feladatlapba illeszted. A szerkesztő felületének témáját ez nem változtatja meg.

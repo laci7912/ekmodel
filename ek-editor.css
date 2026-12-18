@@ -27,20 +27,20 @@
   font:14px/1.45 "Segoe UI",system-ui,sans-serif;
 }
 
-/* --- világos téma --- */
+/* --- világos téma (halvány szürke háttér, hogy ne legyen vakító) --- */
 .ek-app.is-light{
-  --bg:#f7f9fc; --panel:#ffffff; --line:#d3dce7; --ink:#16202b;
-  --muted:#58708a; --accent:#0b74b8; --warn:#a35c00;
-  --grid:#e7edf4; --grid-major:#d9e3ee;
-  --field:#ffffff; --btn:#eef3f9; --btn-hover-ink:#0b3c5d; --on-ink:#ffffff;
-  --ent-fill:#ffffff; --ent-stroke:#2f5d7f; --ent-ink:#16202b;
-  --attr-fill:#ffffff; --attr-stroke:#4a7396; --attr-ink:#1d2b38;
-  --edge:#4a7396; --rel-fill:#ffffff; --rel-stroke:#2f5d7f;
+  --bg:#e6ebf1; --panel:#f2f5f8; --line:#c8d3df; --ink:#16202b;
+  --muted:#526a82; --accent:#0b74b8; --warn:#a35c00;
+  --grid:#d7dfe8; --grid-major:#c7d2de;
+  --field:#f9fbfc; --btn:#e4eaf1; --btn-hover-ink:#0b3c5d; --on-ink:#ffffff;
+  --ent-fill:#fbfcfd; --ent-stroke:#2f5d7f; --ent-ink:#16202b;
+  --attr-fill:#fbfcfd; --attr-stroke:#4a7396; --attr-ink:#1d2b38;
+  --edge:#4a7396; --rel-fill:#fbfcfd; --rel-stroke:#2f5d7f;
   --arrow:#0b74b8; --card-ink:#16202b;
-  --row:#e6ecf3; --hover:#eef3f9;
-  --tip-bg:#ffffff; --tip-ink:#16202b; --shadow:rgba(16,32,48,.18);
+  --row:#dde4ec; --hover:#e9eef4;
+  --tip-bg:#f7f9fb; --tip-ink:#16202b; --shadow:rgba(16,32,48,.18);
   --glow:rgba(11,116,184,.3);
-  --kbd-bg:#eef3f9; --kbd-ink:#16202b;
+  --kbd-bg:#e9eef4; --kbd-ink:#16202b;
   --confirm:#1e7f4f;
 }
 
