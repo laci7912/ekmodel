@@ -105,16 +105,15 @@
 
 /* gyenge egyed: dupla téglalap */
 .ek-app .ent.weak > rect.ent-outer{fill:none; stroke:var(--ent-stroke); stroke-width:1.6}
-/* többértékű attribútum: dupla ellipszis */
-.ek-app .attr.multi > ellipse.attr-outer{fill:none; stroke:var(--attr-stroke); stroke-width:1.4}
-.ek-app .attr.multi.key > ellipse.attr-outer{stroke:var(--warn)}
+/* többértékű és összetett attribútum: dupla ellipszis */
+.ek-app .attr.multi > ellipse.attr-outer,
+.ek-app .attr.composite > ellipse.attr-outer{fill:none; stroke:var(--attr-stroke); stroke-width:1.4}
+.ek-app .attr.multi.key > ellipse.attr-outer,
+.ek-app .attr.composite.key > ellipse.attr-outer{stroke:var(--warn)}
 /* származtatott attribútum: szaggatott ellipszis */
 .ek-app .attr.derived > ellipse:not(.hit){stroke-dasharray:5 4}
-/* összetett attribútum: alattribútumok vékonyabb vonallal */
-.ek-app .sub-line{stroke:var(--edge); stroke-width:1.4; fill:none}
-.ek-app .attr.sub > ellipse:not(.hit){fill:var(--attr-fill); stroke:var(--attr-stroke);
-                                       stroke-width:1.3}
-.ek-app .attr.sub text{font-size:10.5px}
+/* összetett attribútum alattribútumai: ugyanolyan ellipszis, mint az attribútum */
+.ek-app .sub-line{stroke:var(--edge); stroke-width:2; fill:none}
 
 /* teljes részvétel: a kapcsolatvonal megduplázása */
 .ek-app .part-line{stroke:var(--edge); stroke-width:2; fill:none}

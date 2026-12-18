@@ -45,7 +45,8 @@
     { key: "derived", label: "Származtatott attribútum",
       icon: '<ellipse cx="11" cy="10.5" rx="8" ry="5" stroke-dasharray="3 2.5"/>' },
     { key: "composite", label: "Összetett attribútum",
-      icon: '<ellipse cx="11" cy="5.6" rx="5.2" ry="2.5"/>' +
+      icon: '<ellipse cx="11" cy="5.2" rx="5.4" ry="2.6"/>' +
+            '<ellipse cx="11" cy="5.2" rx="3.6" ry="1.3"/>' +
             '<path d="M8.7 7.9L4.6 13.6M11 8.1v5.7M13.3 7.9l4.1 5.7"/>' +
             '<ellipse cx="4.2" cy="15.3" rx="2.7" ry="1.5"/>' +
             '<ellipse cx="11" cy="15.9" rx="2.7" ry="1.5"/>' +
@@ -314,9 +315,11 @@
     return 1 / (Math.hypot(a, b) || 1e-6);
   }
 
-  EKEditor.prototype.attrLayout = function (ent) {
+  // Az entitás attribútumainak alap elrendezése (összetett attribútumok
+  // alattribútumai nélkül) + az elrendezéshez tartozó akadályok.
+  EKEditor.prototype._attrBaseInfo = function (ent) {
     var out = [], n = ent.attrs.length, i, j;
-    if (!n) return out;
+    if (!n) return { lay: out, segs: [], boxes: [], attrSegs: [] };
     var self = this, TAU = Math.PI * 2;
 
     var sizes = [];
@@ -429,41 +432,123 @@
       out[k] = placed[placed.length - 1];
     }
 
-    // Összetett attribútumok alattribútumai: a szülő külső (az entitástól
-    // elfelé eső) oldalán legyezőszerűen, a többi elemet és vonalat kerülve.
+    // a fő attribútumok összekötő szakaszai (a doboz szélétől az ellipszisig)
+    var attrSegs = [];
+    for (i = 0; i < out.length; i++) {
+      var lo = out[i];
+      if (!lo) continue;
+      var adx = lo.x - ent.x, ady = lo.y - ent.y;
+      var aL = Math.hypot(adx, ady) || 1;
+      var aux = adx / aL, auy = ady / aL;
+      var ast = this.boxExit(ent, aux, auy);
+      var asup = ellSupport(lo.rx, lo.ry, aux, auy);
+      var aend = Math.max(1, Math.hypot(lo.x - ast.x, lo.y - ast.y) - asup);
+      attrSegs.push({
+        attr: lo, x1: ast.x, y1: ast.y,
+        x2: ast.x + aux * aend, y2: ast.y + auy * aend
+      });
+    }
+    return { lay: out, segs: segs, boxes: boxes, attrSegs: attrSegs };
+  };
+
+  EKEditor.prototype.attrLayoutBase = function (ent) {
+    return this._attrBaseInfo(ent).lay;
+  };
+
+  EKEditor.prototype.attrLayout = function (ent) {
+    // Ha egyetlen összetett attribútum sincs a modellben, elég az alap.
+    var ents = this.state.entities, i, j, anySubs = false;
+    for (i = 0; i < ents.length && !anySubs; i++) {
+      var ats = ents[i].attrs || [];
+      for (j = 0; j < ats.length; j++) {
+        var a0 = ats[j];
+        if (a0 && a0.kind === "composite" &&
+            Array.isArray(a0.subs) && a0.subs.length) { anySubs = true; break; }
+      }
+    }
+    if (!anySubs) return this._attrBaseInfo(ent).lay;
+
+    // Minden entitás alap-elrendezése; az alattribútumok az összes entitás
+    // attribútumát és a korábban elhelyezett alattribútumokat is kerülik.
+    var infos = [], allOvals = [], allAttrSegs = [], allSubSegs = [], placedSubs = [];
+    for (i = 0; i < ents.length; i++) infos.push(this._attrBaseInfo(ents[i]));
+    for (i = 0; i < ents.length; i++) {
+      var layI = infos[i].lay;
+      for (j = 0; j < layI.length; j++) if (layI[j]) allOvals.push(layI[j]);
+      for (j = 0; j < infos[i].attrSegs.length; j++) allAttrSegs.push(infos[i].attrSegs[j]);
+    }
+    for (i = 0; i < ents.length; i++) {
+      this._placeSubs(ents[i], infos[i], allOvals, placedSubs, allAttrSegs, allSubSegs);
+    }
+    for (i = 0; i < ents.length; i++) if (ents[i] === ent) return infos[i].lay;
+    return this._attrBaseInfo(ent).lay;
+  };
+
+  // Egy entitás összetett attribútumainak alattribútumai: a szülő külső
+  // (az entitástól elfelé eső) oldalán legyezőszerűen, minden más elemet
+  // (ellipszist, entitásdobozt, kapcsolat- és összekötő vonalat) kerülve.
+  EKEditor.prototype._placeSubs = function (ent, info, allOvals, placedSubs,
+                                            allAttrSegs, allSubSegs) {
+    var out = info.lay, n = out.length, i;
+    if (!n) return;
+    var hasSubs = false;
+    for (i = 0; i < n; i++) {
+      var ca0 = ent.attrs[i];
+      if (ca0 && ca0.kind === "composite" &&
+          Array.isArray(ca0.subs) && ca0.subs.length) { hasSubs = true; break; }
+    }
+    if (!hasSubs) return;
+
+    var segs = info.segs, boxes = info.boxes;
+    var ownW = this.entWidth(ent) / 2, ownH = BASE_H / 2;
+    var entBox = {
+      minX: ent.x - ownW, maxX: ent.x + ownW,
+      minY: ent.y - ownH, maxY: ent.y + ownH
+    };
+
+    // szakasz metsz-e ellipszist (a szakaszt a tengelyekkel normálva
+    // a középponttól mért legkisebb távolságot keressük)
+    function segEll(seg, o, pad) {
+      var rx = o.rx + (pad || 0), ry = o.ry + (pad || 0);
+      var ax = (seg.x1 - o.x) / rx, ay = (seg.y1 - o.y) / ry;
+      var bx = (seg.x2 - o.x) / rx, by = (seg.y2 - o.y) / ry;
+      var dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+      var t = L2 ? clamp(-(ax * dx + ay * dy) / L2, 0, 1) : 0;
+      var qx = ax + dx * t, qy = ay + dy * t;
+      return qx * qx + qy * qy < 1;
+    }
+    function nearOval(cx, cy, rx, ry, o) {
+      return Math.abs(cx - o.x) < rx + o.rx + 16 &&
+             Math.abs(cy - o.y) < ry + o.ry + 14;
+    }
     function subHits(cx, cy, rx, ry, parentLay) {
       var q, o;
-      for (q = 0; q < placed.length; q++) {
-        o = placed[q];
+      for (q = 0; q < allOvals.length; q++) {
+        o = allOvals[q];
         if (o === parentLay) continue;
-        if (Math.abs(cx - o.x) < rx + o.rx + 10 &&
-            Math.abs(cy - o.y) < ry + o.ry + 10) return true;
+        if (nearOval(cx, cy, rx, ry, o)) return true;
+      }
+      for (q = 0; q < placedSubs.length; q++) {
+        if (nearOval(cx, cy, rx, ry, placedSubs[q])) return true;
       }
       for (q = 0; q < boxes.length; q++) {
         o = boxes[q];
         if (Math.abs(cx - o.x) < rx + o.rx + 8 &&
             Math.abs(cy - o.y) < ry + o.ry + 8) return true;
       }
-      var ow = self.entWidth(ent) / 2 + 6, oh = BASE_H / 2 + 6;
-      if (Math.abs(cx - ent.x) < rx + ow + 6 &&
-          Math.abs(cy - ent.y) < ry + oh + 6) return true;
+      if (Math.abs(cx - ent.x) < rx + ownW + 12 &&
+          Math.abs(cy - ent.y) < ry + ownH + 12) return true;
+      var candO = { x: cx, y: cy, rx: rx, ry: ry };
       for (q = 0; q < segs.length; q++) {
-        var sg = segs[q];
-        var vx = sg.x2 - sg.x1, vy = sg.y2 - sg.y1, L2 = vx * vx + vy * vy || 1;
-        var t = clamp(((cx - sg.x1) * vx + (cy - sg.y1) * vy) / L2, 0, 1);
-        var nx = sg.x1 + vx * t, ny = sg.y1 + vy * t;
-        var ddx = nx - cx, ddy = ny - cy, dd = Math.hypot(ddx, ddy) || 1e-6;
-        if (dd < ellSupport(rx, ry, ddx / dd, ddy / dd) + 16) return true;
+        if (segEll(segs[q], candO, 14)) return true;
+      }
+      for (q = 0; q < allAttrSegs.length; q++) {
+        if (segEll(allAttrSegs[q], candO, 10)) return true;
+      }
+      for (q = 0; q < allSubSegs.length; q++) {
+        if (segEll(allSubSegs[q], candO, 8)) return true;
       }
       return false;
-    }
-    // szakasz metsz-e ellipszist (a középpont és a szakasz távolsága alapján)
-    function segEll(seg, o, pad) {
-      var vx = seg.x2 - seg.x1, vy = seg.y2 - seg.y1, L2 = vx * vx + vy * vy || 1;
-      var t = clamp(((o.x - seg.x1) * vx + (o.y - seg.y1) * vy) / L2, 0, 1);
-      var nx = seg.x1 + vx * t, ny = seg.y1 + vy * t;
-      var dx = nx - o.x, dy = ny - o.y, dd = Math.hypot(dx, dy) || 1e-6;
-      return dd < ellSupport(o.rx, o.ry, dx / dd, dy / dd) + pad;
     }
     function subConnector(parent, child, vx, vy) {
       var p0 = ellSupport(parent.rx, parent.ry, vx, vy);
@@ -473,9 +558,40 @@
         x2: child.x - vx * p1, y2: child.y - vy * p1
       };
     }
-    var RING_S = [0, 22, 44, 66, 90, 116];
-    var DELTA_S = [0, 14, -14, 28, -28, 44, -44, 62, -62, 84, -84,
-                   110, -110, 140, -140, 180];
+    // az összekötő szakasz nem futhat rá semmilyen más elemre
+    function connFree(seg, parentLay) {
+      var q, po;
+      for (q = 0; q < allOvals.length; q++) {
+        po = allOvals[q];
+        if (po === parentLay) continue;
+        if (segEll(seg, po, 6)) return false;
+      }
+      for (q = 0; q < placedSubs.length; q++) {
+        if (segEll(seg, placedSubs[q], 6)) return false;
+      }
+      for (q = 0; q < boxes.length; q++) {
+        var bx = boxes[q];
+        if (segHitsBox(seg, {
+          minX: bx.x - bx.rx + 8, maxX: bx.x + bx.rx - 8,
+          minY: bx.y - bx.ry + 8, maxY: bx.y + bx.ry - 8
+        }, 8)) return false;
+      }
+      if (segHitsBox(seg, entBox, 6)) return false;
+      for (q = 0; q < segs.length; q++) {
+        if (segCross(seg, segs[q])) return false;
+      }
+      for (q = 0; q < allAttrSegs.length; q++) {
+        if (segCross(seg, allAttrSegs[q])) return false;
+      }
+      for (q = 0; q < allSubSegs.length; q++) {
+        if (segCross(seg, allSubSegs[q])) return false;
+      }
+      return true;
+    }
+
+    var RING_S = [0, 24, 48, 72, 96, 124, 156, 192, 232, 280, 336, 400];
+    var OFF_S = [0];
+    for (var od = 10; od <= 180; od += 10) OFF_S.push(od, -od);
     for (i = 0; i < n; i++) {
       var ca = ent.attrs[i], cl = out[i];
       if (!ca || !cl || ca.kind !== "composite" ||
@@ -483,54 +599,47 @@
       var m = ca.subs.length;
       var phi = typeof cl.ang === "number"
         ? cl.ang : Math.atan2(cl.y - ent.y, cl.x - ent.x);
-      var stepDeg = m > 1 ? Math.min(44, 132 / (m - 1)) : 0;
-      var subOut = [], subSegs = [];
+      var stepDeg = m > 1 ? Math.min(50, 150 / (m - 1)) : 0;
+      var subOut = [];
       for (var si = 0; si < m; si++) {
         var sub = ca.subs[si];
-        var srx = clamp(String(sub.name || "").length * 4.4 + 14, 30, 84);
-        var sry = 11;
+        // az alattribútum ugyanolyan méretű és formájú, mint egy attribútum
+        var srx = clamp(String(sub.name || "").length * 5.2 + 18, 42, 108);
+        var sry = ATTR_H;
         var ideal = (si - (m - 1) / 2) * stepDeg * Math.PI / 180;
-        var foundS = null, lastS = null, foundSeg = null;
+        var foundS = null, foundSeg = null, lastS = null, lastSeg = null;
         for (var ri = 0; !foundS && ri < RING_S.length; ri++) {
-          for (var di = 0; di < DELTA_S.length; di++) {
-            var a = phi + ideal + DELTA_S[di] * Math.PI / 180;
+          for (var oi = 0; !foundS && oi < OFF_S.length; oi++) {
+            var a = phi + ideal + OFF_S[oi] * Math.PI / 180;
             var vx2 = Math.cos(a), vy2 = Math.sin(a);
             var ds = ellSupport(cl.rx, cl.ry, vx2, vy2) +
-                     ellSupport(srx, sry, vx2, vy2) + 14 + RING_S[ri];
+                     ellSupport(srx, sry, vx2, vy2) + 18 + RING_S[ri];
             var candS = {
               x: cl.x + vx2 * ds, y: cl.y + vy2 * ds,
               rx: srx, ry: sry
             };
             var cseg = subConnector(cl, candS, vx2, vy2);
-            lastS = candS;
+            lastS = candS; lastSeg = cseg;
             if (subHits(candS.x, candS.y, srx, sry, cl)) continue;
+            if (!connFree(cseg, cl)) continue;
             // az új összekötő vonal ne fusson rá korábbi alattribútumra,
             // és a korábbi összekötő vonalak ne fussanak rá az újra
             var bad = false, qi;
-            for (qi = 0; qi < subSegs.length && !bad; qi++) {
-              if (segEll(subSegs[qi], candS, 8)) bad = true;
-            }
-            for (qi = 0; qi < placed.length && !bad; qi++) {
-              var po = placed[qi];
-              if (po === cl) continue;
-              if (segEll(cseg, po, 6)) bad = true;
+            for (qi = 0; qi < allSubSegs.length && !bad; qi++) {
+              if (segEll(allSubSegs[qi], candS, 8)) bad = true;
+              else if (segCross(cseg, allSubSegs[qi])) bad = true;
             }
             if (bad) continue;
-            foundS = candS; foundSeg = cseg; break;
+            foundS = candS; foundSeg = cseg;
           }
         }
         var chosen = foundS || lastS;
-        if (!foundSeg) {
-          var cdx = chosen.x - cl.x, cdy = chosen.y - cl.y, cdl = Math.hypot(cdx, cdy) || 1;
-          foundSeg = subConnector(cl, chosen, cdx / cdl, cdy / cdl);
-        }
-        placed.push(chosen);
-        subSegs.push(foundSeg);
+        placedSubs.push(chosen);
+        allSubSegs.push(foundSeg || lastSeg);
         subOut.push(chosen);
       }
       cl.subs = subOut;
     }
-    return out;
   };
 
   // az entitásra futó kapcsolatvonalak iránya (radián)
@@ -913,7 +1022,7 @@
   // a betűmérete csökken, végső esetben „…”-ra rövidül.
   EKEditor.prototype.fitRelName = function (t, text, identifying) {
     var R = identifying ? 25 : 34;
-    var safe = R / Math.SQRT2 * 0.92;
+    var safe = R / Math.SQRT2 * 0.88;
     var fs = 12, minFs = 7.5;
     function allow(f) {
       var hh = f * 0.66;   // a betű befoglaló magasságának fele (származékkal)
@@ -1095,8 +1204,8 @@
         "data-tip": at.key ? "key" : kind
       }, this.world);
       mk("ellipse", { class: "attr-outer", cx: p.x, cy: p.y, rx: p.rx, ry: p.ry }, ga);
-      // csak a többértékű attribútum kap belső (második) ellipszist
-      if (kind === "multi") {
+      // a többértékű és az összetett attribútum dupla ellipszist kap
+      if (kind === "multi" || kind === "composite") {
         mk("ellipse", {
           class: "attr-inner", cx: p.x, cy: p.y,
           rx: p.rx - 3.5, ry: p.ry - 3.5
@@ -4233,14 +4342,12 @@
       '.ent text{fill:#16202b;font-weight:600;font-size:14px;text-anchor:middle;dominant-baseline:middle}',
       '.ent.weak>rect.ent-outer{fill:none;stroke:#2f5d7f;stroke-width:1.6}',
       '.attr>ellipse:not(.hit){fill:#ffffff;stroke:#4a7396;stroke-width:1.6}',
-      '.attr.sub>ellipse:not(.hit){fill:#f7fbff;stroke-width:1.3}',
       '.attr text{fill:#1d2b38;font-size:11.5px;text-anchor:middle;dominant-baseline:middle}',
-      '.attr.sub text{font-size:10.5px}',
-      '.sub-line{stroke:#4a7396;stroke-width:1.3;fill:none}',
+      '.sub-line{stroke:#4a7396;stroke-width:2;fill:none}',
       '.attr.key>ellipse:not(.hit){stroke:#a35c00;stroke-width:2.2}',
       '.attr.key text{fill:#a35c00;text-decoration:underline}',
-      '.attr.multi>ellipse.attr-outer{fill:none;stroke:#4a7396;stroke-width:1.4}',
-      '.attr.multi.key>ellipse.attr-outer{stroke:#a35c00}',
+      '.attr.multi>ellipse.attr-outer,.attr.composite>ellipse.attr-outer{fill:none;stroke:#4a7396;stroke-width:1.4}',
+      '.attr.multi.key>ellipse.attr-outer,.attr.composite.key>ellipse.attr-outer{stroke:#a35c00}',
       '.attr.derived>ellipse:not(.hit){stroke-dasharray:5 4}',
       '.edge-line{stroke:#4a7396;stroke-width:2;fill:none}',
       '.part-line{stroke:#4a7396;stroke-width:2;fill:none}',

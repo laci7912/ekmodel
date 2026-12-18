@@ -205,7 +205,7 @@ egyik modellt sem módosítja.
 | Ellipszis | Egyszerű attribútum | egy egyed tulajdonsága | attribútum → *Fajta: Egyszerű* |
 | Dupla ellipszis | Többértékű attribútum | több érték tartozhat hozzá | attribútum → *Fajta: Többértékű* |
 | Szaggatott ellipszis | Származtatott attribútum | más adatokból számítható | attribútum → *Fajta: Származtatott* |
-| Ellipszis + alattribútumok | Összetett attribútum | részekre bontható, alattribútumokból áll | attribútum → *Fajta: Összetett* vagy *+ Alattribútum* |
+| Dupla ellipszis + alattribútumok | Összetett attribútum | részekre bontható, alattribútumokból áll | attribútum → *Fajta: Összetett* vagy *+ Alattribútum* |
 | Aláhúzott | Kulcsattribútum | egyedpéldány azonosítására szolgál | attribútum → *Elsődleges kulcs* |
 | Rombusz | Kapcsolat | egyedek közötti kapcsolat | alapértelmezés |
 | Dupla rombusz | Azonosító kapcsolat | gyenge egyed azonosításában részt vesz | kapcsolat → *Azonosító kapcsolat* |
@@ -241,10 +241,12 @@ egyik modellt sem módosítja.
 - **Összetett attribútum**: a kijelölt attribútumot a fejléc vagy az oldalsáv
   *+ Alattribútum* gombja alakítja összetetté. Első alkalommal két
   alattribútum jön létre, utána minden kattintás eggyel bővíti a listát (pl.
-  `cím` → `irányítószám`, `város`, `kerület`, `utca`, `házszám`). Az
-  alattribútumok a szülő attribútum külső oldalán, legyezőszerűen helyezkednek
-  el vékonyabb ellipszisekkel és összekötő vonalakkal; az elrendezés kerüli a
-  többi elemet és vonalat. A kezdő minta `cím` attribútuma 5 alattribútummal
+  `cím` → `irányítószám`, `város`, `kerület`, `utca`, `házszám`). Az összetett
+  attribútum **dupla ellipszist** (kettős kört) kap, az alattribútumok pedig
+  ugyanolyan megjelenésűek, mint a többi attribútum. A szülő attribútum külső
+  oldalán, legyezőszerűen helyezkednek el összekötő vonalakkal; az elrendezés
+  kerüli a többi attribútumot, alattribútumot, entitásdobozt, kapcsolatvonalat
+  és összekötő vonalat. A kezdő minta `cím` attribútuma 5 alattribútummal
   szemlélteti ezt.
 - **Új entitás** (`+ Entitás` gomb vagy dupla kattintás a vászonra): a kért pont
   körül, a látható vásznon belül keres szabad helyet, és nem kerül rá meglévő
