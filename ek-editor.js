@@ -387,6 +387,46 @@
     }
   };
 
+  // Az oldalsáv húzásakor a vászon szélessége változik. Az ábra előbb a
+  // vászonnal együtt tolódik (balra, ha az oldalsáv szélesedik), amíg a
+  // széle el nem éri a margót; ha így nem fér el, automatikusan kicsinyítjük,
+  // hogy ne vágódjon le.
+  EKEditor.prototype.adjustViewOnResize = function (oldW, newW) {
+    var dw = newW - oldW;
+    if (!isFinite(dw) || Math.abs(dw) < 0.5) return false;
+    var s = this.viewState();
+    var b = this.view === "r" ? this.boundsR() : this.bounds();
+    if (!b) return false;
+    var W = newW, pad = 24, z = s.zoom;
+    var px0 = s.px, py0 = s.py;
+    var left = px0 + b.minX * z, right = px0 + b.maxX * z;
+    if (dw < 0) {
+      // balra tolás a bal szélső margóig
+      var dx = Math.min(0, Math.max(dw, pad - left));
+      s.px = px0 + dx;
+      right += dx;
+      if (right > W - pad && b.maxX > b.minX) {
+        var z2 = clamp(+Math.min(z, (W - pad * 2) / (b.maxX - b.minX)).toFixed(3),
+                       MIN_ZOOM, MAX_ZOOM);
+        if (z2 < z) {
+          var midY = (b.minY + b.maxY) / 2, cx = (b.minX + b.maxX) / 2;
+          var cyScreen = py0 + midY * z;
+          s.zoom = z2;
+          // ha a legkisebb nagyításnál sem fér el, a bal szélhez igazítjuk
+          s.px = (b.maxX - b.minX) * z2 > W - pad * 2
+            ? pad - b.minX * z2
+            : W / 2 - cx * z2;
+          s.py = cyScreen - midY * z2;
+        }
+      }
+    } else {
+      // jobbra tolás a jobb szélső margóig (nagyobb vászonnál)
+      var dxr = Math.max(0, Math.min(dw, (W - pad) - right));
+      s.px = px0 + dxr;
+    }
+    return s.px !== px0 || s.py !== py0 || s.zoom !== z;
+  };
+
   // A vászon és az oldalsáv közötti húzó jel: a jelre kattintva egérrel
   // (megfogva) jobbra-balra húzható, vagy a ← / → nyilakkal állítható.
   // A beállítás a böngészőben megmarad.
@@ -404,9 +444,12 @@
     }
     function setWidth(w, redraw) {
       var lim = self.sideWidthLimits();
+      var oldW = self.svg.getBoundingClientRect().width;
       self.sideW = Math.round(clamp(w, lim.min, lim.max));
       self.applySideWidth();
-      if (redraw) self.render();
+      var newW = self.svg.getBoundingClientRect().width;
+      var moved = self.adjustViewOnResize(oldW, newW);
+      if (redraw || moved) self.render();
     }
     function currentWidth() {
       return aside.getBoundingClientRect().width || self.sideW || SIDE_W_DEFAULT;

@@ -81,7 +81,10 @@ nincs más teendő.
   rovására változik), vagy a jel fókuszban maradása után a **← / →**
   nyilakkal állítható (Shift: nagyobb lépés, Home: alapméret). Dupla
   kattintás a jelre szintén az alapméretet állítja vissza; a szélesség a
-  böngészőben megmarad (`ek-editor-side-w` kulcs).
+  böngészőben megmarad (`ek-editor-side-w` kulcs). Húzás közben az ábra a
+  vászonnal együtt tolódik (balra, ha az oldalsáv szélesedik), amíg a széle
+  el nem éri a margót; ha így nem fér el, automatikusan kicsinyít, hogy ne
+  vágódjon le (EK- és R-vásznon egyaránt).
 - **Telefonos nézetben** (legfeljebb 700 px széles kijelző) a fejléc egy
   sorban, tömör feliratokkal jelenik meg, az oldalsáv keskenyebb és arányosan
   kisebb betűvel jelenik meg, hogy több hely maradjon a vászonnak; első
