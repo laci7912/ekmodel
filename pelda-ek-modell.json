@@ -46,7 +46,14 @@
       "weak": false,
       "attrs": [
         { "id": "n41", "name": "adószám", "key": true, "kind": "simple" },
-        { "id": "n42", "name": "név", "key": false, "kind": "simple" }
+        { "id": "n42", "name": "név", "key": false, "kind": "simple" },
+        { "id": "n43", "name": "cím", "key": false, "kind": "composite", "subs": [
+          { "id": "n43a", "name": "irányítószám" },
+          { "id": "n43b", "name": "város" },
+          { "id": "n43c", "name": "kerület" },
+          { "id": "n43d", "name": "utca" },
+          { "id": "n43e", "name": "házszám" }
+        ] }
       ]
     }
   ],

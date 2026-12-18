@@ -17,8 +17,9 @@
   var RTYPES = ["INT(4)", "INT(11)", "BIGINT", "SMALLINT", "VARCHAR(50)", "VARCHAR(100)",
     "VARCHAR(255)", "CHAR(1)", "TEXT(500)", "TEXT(1000)", "DATE", "DATETIME", "TIME",
     "DECIMAL(10,2)", "FLOAT", "DOUBLE", "BOOLEAN"];
-  var ATTR_KINDS = ["simple", "multi", "derived"];
-  var ATTR_LABELS = { simple: "Egyszerű", multi: "Többértékű", derived: "Származtatott" };
+  var ATTR_KINDS = ["simple", "multi", "derived", "composite"];
+  var ATTR_LABELS = { simple: "Egyszerű", multi: "Többértékű", derived: "Származtatott",
+                      composite: "Összetett" };
   var MIN_ZOOM = 0.25, MAX_ZOOM = 3;
   var BASE_W = 132, BASE_H = 56, ATTR_H = 15;
   var R_HEAD = 32, R_ROW = 24, R_PAD = 6;   // R-vászon: tábla fejléc, sor, alsó margó
@@ -43,6 +44,12 @@
       icon: '<ellipse cx="11" cy="10.5" rx="8" ry="5"/><ellipse cx="11" cy="10.5" rx="5.5" ry="3"/>' },
     { key: "derived", label: "Származtatott attribútum",
       icon: '<ellipse cx="11" cy="10.5" rx="8" ry="5" stroke-dasharray="3 2.5"/>' },
+    { key: "composite", label: "Összetett attribútum",
+      icon: '<ellipse cx="11" cy="5.6" rx="5.2" ry="2.5"/>' +
+            '<path d="M8.7 7.9L4.6 13.6M11 8.1v5.7M13.3 7.9l4.1 5.7"/>' +
+            '<ellipse cx="4.2" cy="15.3" rx="2.7" ry="1.5"/>' +
+            '<ellipse cx="11" cy="15.9" rx="2.7" ry="1.5"/>' +
+            '<ellipse cx="17.8" cy="15.3" rx="2.7" ry="1.5"/>' },
     { key: "key", label: "Kulcsattribútum",
       icon: '<ellipse cx="11" cy="10.5" rx="8" ry="5" stroke="#ffb457"/>' +
             '<path d="M5 10.5h12" stroke="#ffb457"/>' },
@@ -95,6 +102,8 @@
     attr:      "<b>Egyszerű attribútum</b> – egy egyed tulajdonsága.<br>Ellipszis.",
     multi:     "<b>Többértékű attribútum</b> – egy egyedhez több érték tartozhat.<br>Dupla ellipszis (pl. telefonszám, több diploma).",
     derived:   "<b>Származtatott attribútum</b> – más adatokból kiszámítható.<br>Szaggatott ellipszis (pl. életkor a születésnapból).",
+    composite: "<b>Összetett attribútum</b> – több alattribútumból áll (pl. cím: irányítószám, város, utca, házszám).<br>Az „+ Alattribútum” gombbal vehetsz fel részeket.",
+    sub:       "<b>Alattribútum</b> – egy összetett attribútum része.<br>Kattints rá a szerkesztéshez; dupla kattintással átnevezhető.",
     key:       "<b>Kulcsattribútum</b> – egyedpéldány azonosítására szolgál.<br>Aláhúzott attribútum.",
     rel:       "<b>Kapcsolat</b> – egyedek közötti kapcsolat.<br>Rombusz.",
     identifying:"<b>Azonosító kapcsolat</b> – gyenge egyed azonosításában részt vevő kapcsolat.<br>Dupla rombusz.",
@@ -108,6 +117,7 @@
     '<kbd>dupla katt</kbd> vászon – új entitás<br>',
     '<kbd>dupla katt</kbd> elemre – átnevezés<br>',
     '<kbd>katt</kbd> az 1 / N / M címkére – váltás<br>',
+    '<kbd>+ Alattribútum</kbd> – kijelölt attribútum részekre bontása<br>',
     '<kbd>húzás</kbd> zöld pontról – kapcsolat<br>',
     '<kbd>kapcsolat</kbd> kijelölése – 3. egyed hozzáadása<br>',
     '<kbd>Delete</kbd> – törlés<br>',
@@ -136,6 +146,7 @@
     '  <span class="btnrow">',
     '  <button data-act="add-entity" data-only="ek" class="on">+ Entitás</button>',
     '  <button data-act="add-attr" data-only="ek">+ Attribútum</button>',
+    '  <button data-act="add-sub" data-only="ek" title="A kijelölt attribútumot összetetté alakítja alattribútumokkal">+ Alattribútum</button>',
     '  <button data-act="add-table" data-only="r" class="on" hidden>+ Tábla</button>',
     '  <button data-act="add-field" data-only="r" hidden>+ Mező</button>',
     '  <button data-act="link">Kapcsolat</button>',
@@ -151,7 +162,6 @@
     '  <button data-act="save" title="Mentés a böngészőbe">Mentés</button>',
     '  <button data-act="load" title="Betöltés a böngészőből">Betöltés</button>',
     '  <button data-act="download" title="Mentés JSON fájlba">Letöltés</button>',
-    '  <button data-act="upload" title="Betöltés JSON fájlból">Fájl</button>',
     '  <button data-act="export-svg" title="Világos SVG kép (feladatlaphoz)">SVG</button>',
     '  <button data-act="export-png" title="Világos PNG kép (feladatlaphoz)">PNG</button>',
     '  </span>',
@@ -418,6 +428,108 @@
       placed.push(found || last);
       out[k] = placed[placed.length - 1];
     }
+
+    // Összetett attribútumok alattribútumai: a szülő külső (az entitástól
+    // elfelé eső) oldalán legyezőszerűen, a többi elemet és vonalat kerülve.
+    function subHits(cx, cy, rx, ry, parentLay) {
+      var q, o;
+      for (q = 0; q < placed.length; q++) {
+        o = placed[q];
+        if (o === parentLay) continue;
+        if (Math.abs(cx - o.x) < rx + o.rx + 10 &&
+            Math.abs(cy - o.y) < ry + o.ry + 10) return true;
+      }
+      for (q = 0; q < boxes.length; q++) {
+        o = boxes[q];
+        if (Math.abs(cx - o.x) < rx + o.rx + 8 &&
+            Math.abs(cy - o.y) < ry + o.ry + 8) return true;
+      }
+      var ow = self.entWidth(ent) / 2 + 6, oh = BASE_H / 2 + 6;
+      if (Math.abs(cx - ent.x) < rx + ow + 6 &&
+          Math.abs(cy - ent.y) < ry + oh + 6) return true;
+      for (q = 0; q < segs.length; q++) {
+        var sg = segs[q];
+        var vx = sg.x2 - sg.x1, vy = sg.y2 - sg.y1, L2 = vx * vx + vy * vy || 1;
+        var t = clamp(((cx - sg.x1) * vx + (cy - sg.y1) * vy) / L2, 0, 1);
+        var nx = sg.x1 + vx * t, ny = sg.y1 + vy * t;
+        var ddx = nx - cx, ddy = ny - cy, dd = Math.hypot(ddx, ddy) || 1e-6;
+        if (dd < ellSupport(rx, ry, ddx / dd, ddy / dd) + 16) return true;
+      }
+      return false;
+    }
+    // szakasz metsz-e ellipszist (a középpont és a szakasz távolsága alapján)
+    function segEll(seg, o, pad) {
+      var vx = seg.x2 - seg.x1, vy = seg.y2 - seg.y1, L2 = vx * vx + vy * vy || 1;
+      var t = clamp(((o.x - seg.x1) * vx + (o.y - seg.y1) * vy) / L2, 0, 1);
+      var nx = seg.x1 + vx * t, ny = seg.y1 + vy * t;
+      var dx = nx - o.x, dy = ny - o.y, dd = Math.hypot(dx, dy) || 1e-6;
+      return dd < ellSupport(o.rx, o.ry, dx / dd, dy / dd) + pad;
+    }
+    function subConnector(parent, child, vx, vy) {
+      var p0 = ellSupport(parent.rx, parent.ry, vx, vy);
+      var p1 = ellSupport(child.rx, child.ry, vx, vy);
+      return {
+        x1: parent.x + vx * p0, y1: parent.y + vy * p0,
+        x2: child.x - vx * p1, y2: child.y - vy * p1
+      };
+    }
+    var RING_S = [0, 22, 44, 66, 90, 116];
+    var DELTA_S = [0, 14, -14, 28, -28, 44, -44, 62, -62, 84, -84,
+                   110, -110, 140, -140, 180];
+    for (i = 0; i < n; i++) {
+      var ca = ent.attrs[i], cl = out[i];
+      if (!ca || !cl || ca.kind !== "composite" ||
+          !Array.isArray(ca.subs) || !ca.subs.length) continue;
+      var m = ca.subs.length;
+      var phi = typeof cl.ang === "number"
+        ? cl.ang : Math.atan2(cl.y - ent.y, cl.x - ent.x);
+      var stepDeg = m > 1 ? Math.min(44, 132 / (m - 1)) : 0;
+      var subOut = [], subSegs = [];
+      for (var si = 0; si < m; si++) {
+        var sub = ca.subs[si];
+        var srx = clamp(String(sub.name || "").length * 4.4 + 14, 30, 84);
+        var sry = 11;
+        var ideal = (si - (m - 1) / 2) * stepDeg * Math.PI / 180;
+        var foundS = null, lastS = null, foundSeg = null;
+        for (var ri = 0; !foundS && ri < RING_S.length; ri++) {
+          for (var di = 0; di < DELTA_S.length; di++) {
+            var a = phi + ideal + DELTA_S[di] * Math.PI / 180;
+            var vx2 = Math.cos(a), vy2 = Math.sin(a);
+            var ds = ellSupport(cl.rx, cl.ry, vx2, vy2) +
+                     ellSupport(srx, sry, vx2, vy2) + 14 + RING_S[ri];
+            var candS = {
+              x: cl.x + vx2 * ds, y: cl.y + vy2 * ds,
+              rx: srx, ry: sry
+            };
+            var cseg = subConnector(cl, candS, vx2, vy2);
+            lastS = candS;
+            if (subHits(candS.x, candS.y, srx, sry, cl)) continue;
+            // az új összekötő vonal ne fusson rá korábbi alattribútumra,
+            // és a korábbi összekötő vonalak ne fussanak rá az újra
+            var bad = false, qi;
+            for (qi = 0; qi < subSegs.length && !bad; qi++) {
+              if (segEll(subSegs[qi], candS, 8)) bad = true;
+            }
+            for (qi = 0; qi < placed.length && !bad; qi++) {
+              var po = placed[qi];
+              if (po === cl) continue;
+              if (segEll(cseg, po, 6)) bad = true;
+            }
+            if (bad) continue;
+            foundS = candS; foundSeg = cseg; break;
+          }
+        }
+        var chosen = foundS || lastS;
+        if (!foundSeg) {
+          var cdx = chosen.x - cl.x, cdy = chosen.y - cl.y, cdl = Math.hypot(cdx, cdy) || 1;
+          foundSeg = subConnector(cl, chosen, cdx / cdl, cdy / cdl);
+        }
+        placed.push(chosen);
+        subSegs.push(foundSeg);
+        subOut.push(chosen);
+      }
+      cl.subs = subOut;
+    }
     return out;
   };
 
@@ -448,6 +560,13 @@
         maxX = Math.max(maxX, lay[j].x + lay[j].rx);
         minY = Math.min(minY, lay[j].y - lay[j].ry);
         maxY = Math.max(maxY, lay[j].y + lay[j].ry);
+        if (lay[j].subs) for (var z = 0; z < lay[j].subs.length; z++) {
+          var sl = lay[j].subs[z];
+          minX = Math.min(minX, sl.x - sl.rx);
+          maxX = Math.max(maxX, sl.x + sl.rx);
+          minY = Math.min(minY, sl.y - sl.ry);
+          maxY = Math.max(maxY, sl.y + sl.ry);
+        }
       }
       maxY = Math.max(maxY, e.y + BASE_H / 2);
     }
@@ -505,7 +624,7 @@
     this.empty.style.display = s.entities.length ? "none" : "flex";
     this.zoomLbl.textContent = Math.round(s.zoom * 100) + "%";
     var extra = s.selected ? " · kijelölve: " +
-      ({ entity: "entitás", attr: "attribútum", edge: "kapcsolat" })[s.selected.kind] : "";
+      ({ entity: "entitás", attr: "attribútum", sub: "alattribútum", edge: "kapcsolat" })[s.selected.kind] : "";
     this.status.textContent = s.entities.length + " entitás · " +
       s.edges.length + " kapcsolat" + extra;
   };
@@ -950,6 +1069,20 @@
         x1: st.x, y1: st.y,
         x2: lay[i].x - (dx / dl) * back, y2: lay[i].y - (dy / dl) * back
       }, this.world);
+      // összetett attribútum: vonalak a szülőtől az alattribútumokig
+      if (lay[i].subs) for (var si0 = 0; si0 < lay[i].subs.length; si0++) {
+        var sl0 = lay[i].subs[si0];
+        var sx = sl0.x - lay[i].x, sy = sl0.y - lay[i].y;
+        var sL = Math.hypot(sx, sy) || 1;
+        var sux = sx / sL, suy = sy / sL;
+        var sp = ellSupport(lay[i].rx, lay[i].ry, sux, suy);
+        var ss = ellSupport(sl0.rx, sl0.ry, sux, suy);
+        mk("line", {
+          class: "sub-line",
+          x1: lay[i].x + sux * sp, y1: lay[i].y + suy * sp,
+          x2: sl0.x - sux * ss, y2: sl0.y - suy * ss
+        }, this.world);
+      }
     }
 
     for (i = 0; i < ent.attrs.length; i++) {
@@ -985,6 +1118,40 @@
           this.editAttr(owner, attr);
         }.bind(this));
       }).call(this, at, ent);
+
+      // összetett attribútum alattribútumai
+      if (kind === "composite" && lay[i].subs && Array.isArray(at.subs)) {
+        for (var sj = 0; sj < at.subs.length; sj++) {
+          var sattr = at.subs[sj], spl = lay[i].subs[sj];
+          if (!spl) continue;
+          var selS = this.isSel("sub", sattr.id, ent.id);
+          var gs = mk("g", {
+            class: "attr sub" + (selS ? " sel" : ""),
+            "data-tip": "sub"
+          }, this.world);
+          mk("ellipse", {
+            class: "attr-outer", cx: spl.x, cy: spl.y, rx: spl.rx, ry: spl.ry
+          }, gs);
+          mk("text", { x: spl.x, y: spl.y }, gs).textContent = sattr.name;
+          var hs = mk("ellipse", {
+            class: "hit", cx: spl.x, cy: spl.y, rx: spl.rx + 4, ry: spl.ry + 4,
+            "data-kind": "sub", "data-id": sattr.id, "data-owner": ent.id
+          }, gs);
+          (function (sub, parentAt, owner) {
+            hs.addEventListener("pointerdown", function (ev) {
+              ev.stopPropagation();
+              if (this.isDouble("sub", sub.id)) {
+                this.editSub(owner, parentAt, sub); return;
+              }
+              this.select({ kind: "sub", id: sub.id, owner: owner.id, parent: parentAt.id });
+            }.bind(this));
+            hs.addEventListener("dblclick", function (ev) {
+              ev.stopPropagation();
+              this.editSub(owner, parentAt, sub);
+            }.bind(this));
+          }).call(this, sattr, at, ent);
+        }
+      }
     }
 
     var ge = mk("g", {
@@ -1314,6 +1481,19 @@
     }.bind(this));
   };
 
+  EKEditor.prototype.editSub = function (ent, at, sub) {
+    var idx = ent.attrs.indexOf(at), lay = this.attrLayout(ent)[idx];
+    if (!lay || !lay.subs) return;
+    var si = at.subs.indexOf(sub), sl = lay.subs[si];
+    if (!sl) return;
+    this.openOverlay(sl.x - sl.rx, sl.y - sl.ry, sl.rx * 2, sl.ry * 2, sub.name, function (val) {
+      sub.name = (val || "").trim() || "alattribútum";
+      this.touch();
+      this.render();
+      this.renderProps();
+    }.bind(this));
+  };
+
   // Egy szakasz metszi-e a (pad-dal kibővített) téglalapot (Liang–Barsky)
   function segHitsBox(s, box, pad) {
     var minX = box.minX - pad, maxX = box.maxX + pad;
@@ -1453,6 +1633,54 @@
     setTimeout(function () { this.editAttr(ent, at); }.bind(this), 0);
   };
 
+  // a következő alattribútum alapértelmezett neve (alattribútum1, ...)
+  EKEditor.prototype.nextSubName = function (at) {
+    var used = {}, i;
+    for (i = 0; i < (at.subs || []).length; i++) used[at.subs[i].name] = true;
+    var n = (at.subs || []).length + 1;
+    while (used["alattribútum" + n]) n++;
+    return "alattribútum" + n;
+  };
+  // az attribútum összetetté alakítása és `count` alattribútum hozzáadása
+  EKEditor.prototype.addSubs = function (owner, at, count) {
+    at.kind = "composite";
+    if (!Array.isArray(at.subs)) at.subs = [];
+    for (var i = 0; i < count; i++) {
+      at.subs.push({ id: this.uid(), name: this.nextSubName(at) });
+    }
+    return at.subs;
+  };
+  // "Alattribútum" gomb: elsőre összetetté alakít 2 alattribútummal,
+  // utána kattintásonként egy újat ad hozzá
+  EKEditor.prototype.addSubToSelected = function () {
+    var s = this.state.selected, owner = null, at = null, i;
+    if (s && (s.kind === "attr" || s.kind === "sub")) {
+      owner = this.ent(s.owner);
+      if (owner) {
+        var pid = s.kind === "attr" ? s.id : s.parent;
+        for (i = 0; i < owner.attrs.length; i++) {
+          if (owner.attrs[i].id === pid) { at = owner.attrs[i]; break; }
+        }
+      }
+    }
+    if (!owner || !at) { this.flash("Előbb jelölj ki egy attribútumot."); return; }
+    var first = at.kind !== "composite" || !Array.isArray(at.subs) || !at.subs.length;
+    this.addSubs(owner, at, first ? 2 : 1);
+    this.touch();
+    this.select({ kind: "attr", id: at.id, owner: owner.id });
+  };
+  EKEditor.prototype.removeSub = function (ent, at, subId) {
+    if (!ent || !at || !Array.isArray(at.subs)) return false;
+    var out = at.subs.filter(function (x) { return x.id !== subId; });
+    if (out.length === at.subs.length) return false;
+    at.subs = out;
+    if (!out.length) {
+      delete at.subs;
+      if (at.kind === "composite") at.kind = "simple";
+    }
+    return true;
+  };
+
   EKEditor.prototype.deleteSelected = function () {
     if (this.view === "r") { this.deleteSelectedR(); return; }
     var s = this.state.selected, i;
@@ -1467,6 +1695,12 @@
     } else if (s.kind === "attr") {
       var ent = this.ent(s.owner);
       if (ent) ent.attrs = ent.attrs.filter(function (a) { return a.id !== s.id; });
+    } else if (s.kind === "sub") {
+      var entS = this.ent(s.owner), atS = null, iS;
+      if (entS) for (iS = 0; iS < entS.attrs.length; iS++) {
+        if (entS.attrs[iS].id === s.parent) { atS = entS.attrs[iS]; break; }
+      }
+      this.removeSub(entS, atS, s.id);
     } else if (s.kind === "edge") {
       this.state.edges = this.state.edges.filter(function (e) { return e.id !== s.id; });
     }
@@ -1559,11 +1793,16 @@
   // attribútumok legtávolabbi pontja.
   EKEditor.prototype.nodeRadius = function (ent) {
     var r = Math.hypot(this.entWidth(ent) / 2, BASE_H / 2) + 12;
-    var lay = this.attrLayout(ent), i;
+    var lay = this.attrLayout(ent), i, z;
     for (i = 0; i < lay.length; i++) {
       var dx = lay[i].x - ent.x, dy = lay[i].y - ent.y;
       r = Math.max(r, Math.hypot(dx, dy) +
         Math.hypot(lay[i].rx, lay[i].ry) + 8);
+      if (lay[i].subs) for (z = 0; z < lay[i].subs.length; z++) {
+        var sl = lay[i].subs[z];
+        r = Math.max(r, Math.hypot(sl.x - ent.x, sl.y - ent.y) +
+          Math.hypot(sl.rx, sl.ry) + 8);
+      }
     }
     return r;
   };
@@ -1652,6 +1891,19 @@
           x1: st.x, y1: st.y,
           x2: st.x + ux * end, y2: st.y + uy * end
         });
+        if (lay[j].subs) for (var z = 0; z < lay[j].subs.length; z++) {
+          var sl = lay[j].subs[z];
+          var sx = sl.x - lay[j].x, sy = sl.y - lay[j].y;
+          var sL = Math.hypot(sx, sy) || 1;
+          var sux = sx / sL, suy = sy / sL;
+          var sp = ellSupport(lay[j].rx, lay[j].ry, sux, suy);
+          var ss = ellSupport(sl.rx, sl.ry, sux, suy);
+          out.push({
+            owner: e.id, attr: true, sub: true,
+            x1: lay[j].x + sux * sp, y1: lay[j].y + suy * sp,
+            x2: sl.x - sux * ss, y2: sl.y - suy * ss
+          });
+        }
       }
     }
     return out;
@@ -2083,12 +2335,19 @@
       minX: ent.x - w, maxX: ent.x + w,
       minY: ent.y - h, maxY: ent.y + h
     };
-    var lay = this.attrLayout(ent), i;
+    var lay = this.attrLayout(ent), i, z;
     for (i = 0; i < lay.length; i++) {
       box.minX = Math.min(box.minX, lay[i].x - lay[i].rx);
       box.maxX = Math.max(box.maxX, lay[i].x + lay[i].rx);
       box.minY = Math.min(box.minY, lay[i].y - lay[i].ry);
       box.maxY = Math.max(box.maxY, lay[i].y + lay[i].ry);
+      if (lay[i].subs) for (z = 0; z < lay[i].subs.length; z++) {
+        var sl = lay[i].subs[z];
+        box.minX = Math.min(box.minX, sl.x - sl.rx);
+        box.maxX = Math.max(box.maxX, sl.x + sl.rx);
+        box.minY = Math.min(box.minY, sl.y - sl.ry);
+        box.maxY = Math.max(box.maxY, sl.y + sl.ry);
+      }
     }
     return box;
   };
@@ -2299,6 +2558,21 @@
         if (!a.name) a.name = "attribútum";
         a.key = !!a.key;
         a.kind = ATTR_KINDS.indexOf(a.kind) >= 0 ? a.kind : "simple";
+        if (a.kind === "composite") {
+          if (!Array.isArray(a.subs)) a.subs = [];
+          a.subs = a.subs.filter(function (x) { return x && typeof x === "object"; });
+          for (var si = 0; si < a.subs.length; si++) {
+            var sb = a.subs[si];
+            if (!sb.id) sb.id = this.uid();
+            if (!sb.name) sb.name = "alattribútum";
+          }
+          if (!a.subs.length) {
+            a.subs.push({ id: this.uid(), name: "alattribútum1" });
+            a.subs.push({ id: this.uid(), name: "alattribútum2" });
+          }
+        } else if (a.subs) {
+          delete a.subs;
+        }
       }
     }
     for (i = 0; i < s.edges.length; i++) {
@@ -2344,7 +2618,11 @@
     };
     for (i = 0; i < s.entities.length; i++) {
       scan(s.entities[i].id);
-      for (var k = 0; k < s.entities[i].attrs.length; k++) scan(s.entities[i].attrs[k].id);
+      for (var k = 0; k < s.entities[i].attrs.length; k++) {
+        scan(s.entities[i].attrs[k].id);
+        var sbs = s.entities[i].attrs[k].subs;
+        if (Array.isArray(sbs)) for (var sk = 0; sk < sbs.length; sk++) scan(sbs[sk].id);
+      }
     }
     for (i = 0; i < s.edges.length; i++) scan(s.edges[i].id);
     if (s.nextId <= max) s.nextId = max + 1;
@@ -2384,7 +2662,13 @@
       id: this.uid(), name: "Kurzus", x: 560, y: 170, weak: false,
       attrs: [
         { id: this.uid(), name: "kód", key: true, kind: "simple" },
-        { id: this.uid(), name: "cím", key: false, kind: "simple" },
+        { id: this.uid(), name: "cím", key: false, kind: "composite", subs: [
+          { id: this.uid(), name: "irányítószám" },
+          { id: this.uid(), name: "város" },
+          { id: this.uid(), name: "kerület" },
+          { id: this.uid(), name: "utca" },
+          { id: this.uid(), name: "házszám" }
+        ] },
         { id: this.uid(), name: "létszám", key: false, kind: "derived" }
       ]
     };
@@ -3949,7 +4233,10 @@
       '.ent text{fill:#16202b;font-weight:600;font-size:14px;text-anchor:middle;dominant-baseline:middle}',
       '.ent.weak>rect.ent-outer{fill:none;stroke:#2f5d7f;stroke-width:1.6}',
       '.attr>ellipse:not(.hit){fill:#ffffff;stroke:#4a7396;stroke-width:1.6}',
+      '.attr.sub>ellipse:not(.hit){fill:#f7fbff;stroke-width:1.3}',
       '.attr text{fill:#1d2b38;font-size:11.5px;text-anchor:middle;dominant-baseline:middle}',
+      '.attr.sub text{font-size:10.5px}',
+      '.sub-line{stroke:#4a7396;stroke-width:1.3;fill:none}',
       '.attr.key>ellipse:not(.hit){stroke:#a35c00;stroke-width:2.2}',
       '.attr.key text{fill:#a35c00;text-decoration:underline}',
       '.attr.multi>ellipse.attr-outer{fill:none;stroke:#4a7396;stroke-width:1.4}',
@@ -4108,6 +4395,21 @@
       var owner = this.ent(sel.owner);
       var at = owner && owner.attrs.filter(function (a) { return a.id === sel.id; })[0];
       if (!at) { this.select(null); return; }
+      var isComp = at.kind === "composite";
+      var slist = Array.isArray(at.subs) ? at.subs : [];
+      var subsHtml = "";
+      if (isComp) {
+        subsHtml =
+          '<div class="hint" style="margin:10px 0 4px">Alattribútumok (' + slist.length + ' db)</div>' +
+          '<div class="sublist">' +
+          slist.map(function (sb) {
+            return '<div class="subrow">' +
+              '<input data-sname="' + esc(sb.id) + '" value="' + esc(sb.name) + '" title="Alattribútum neve">' +
+              '<button data-act="sub-x" data-sub="' + esc(sb.id) + '" title="Alattribútum törlése">×</button>' +
+              '</div>';
+          }).join("") +
+          '</div>';
+      }
       box.innerHTML =
         '<table>' +
         '<tr><td>Attribútum</td><td></td></tr>' +
@@ -4122,22 +4424,89 @@
         '<tr><td>Entitás</td><td>' + esc(owner.name) + '</td></tr>' +
         '</table>' +
         '<div class="hint" style="margin-top:8px">' +
-          (at.kind === "multi" ? "Többértékű: dupla ellipszis."
+          (isComp ? "Összetett: alattribútumokkal (pl. cím → irányítószám, város, utca, házszám). Az „+ Alattribútum” gombbal adhatsz hozzá újat."
+           : at.kind === "multi" ? "Többértékű: dupla ellipszis."
            : at.kind === "derived" ? "Származtatott: szaggatott ellipszis."
            : "Egyszerű: ellipszis.") +
           (at.key ? " Kulcs: aláhúzott." : "") +
         '</div>' +
-        '<div class="file-row" style="margin-top:10px"><button data-act="del">Törlés</button></div>';
+        subsHtml +
+        '<div class="file-row" style="margin-top:10px">' +
+        '<button data-act="attr-sub-add" title="Alattribútum hozzáadása">+ Alattribútum</button>' +
+        '<button data-act="del">Törlés</button></div>';
       var ai = box.querySelector('[data-f="aname"]');
       ai.oninput = function () { at.name = ai.value; this.touch(); this.render(); }.bind(this);
       ai.onchange = function () { this.renderProps(); }.bind(this);
       box.querySelector('[data-f="akind"]').onchange = function (ev) {
-        at.kind = ev.target.value; this.touch(); this.render(); this.renderProps();
+        at.kind = ev.target.value;
+        if (at.kind === "composite") {
+          if (!Array.isArray(at.subs) || !at.subs.length) this.addSubs(owner, at, 2);
+        } else if (at.subs) {
+          delete at.subs;
+        }
+        this.touch(); this.render(); this.renderProps();
       }.bind(this);
       box.querySelector('[data-f="akey"]').onchange = function (ev) {
         at.key = ev.target.checked; this.touch(); this.render(); this.renderProps();
       }.bind(this);
+      box.querySelector('[data-act="attr-sub-add"]').onclick = function () {
+        var first = at.kind !== "composite" || !Array.isArray(at.subs) || !at.subs.length;
+        this.addSubs(owner, at, first ? 2 : 1);
+        this.touch(); this.render(); this.renderProps();
+      }.bind(this);
+      Array.prototype.forEach.call(box.querySelectorAll("[data-sname]"), function (inp) {
+        var sid = inp.getAttribute("data-sname");
+        var sb = (at.subs || []).filter(function (x) { return x.id === sid; })[0];
+        if (!sb) return;
+        inp.oninput = function () { sb.name = inp.value; this.touch(); this.render(); }.bind(this);
+        inp.onchange = function () { this.renderProps(); }.bind(this);
+      }, this);
+      Array.prototype.forEach.call(box.querySelectorAll('[data-act="sub-x"]'), function (btn) {
+        btn.onclick = function () {
+          this.removeSub(owner, at, btn.getAttribute("data-sub"));
+          this.touch(); this.render(); this.renderProps();
+        }.bind(this);
+      }, this);
       box.querySelector('[data-act="del"]').onclick = this.deleteSelected.bind(this);
+      return;
+    }
+
+    if (sel.kind === "sub") {
+      var entSub = this.ent(sel.owner), atSub = null, subItem = null, iSub;
+      if (entSub) for (iSub = 0; iSub < entSub.attrs.length; iSub++) {
+        if (entSub.attrs[iSub].id === sel.parent) { atSub = entSub.attrs[iSub]; break; }
+      }
+      if (atSub && Array.isArray(atSub.subs)) {
+        for (iSub = 0; iSub < atSub.subs.length; iSub++) {
+          if (atSub.subs[iSub].id === sel.id) { subItem = atSub.subs[iSub]; break; }
+        }
+      }
+      if (!entSub || !atSub || !subItem) { this.select(null); return; }
+      box.innerHTML =
+        '<table>' +
+        '<tr><td>Alattribútum</td><td></td></tr>' +
+        '<tr><td colspan="2"><input data-f="sname" value="' + esc(subItem.name) + '"></td></tr>' +
+        '<tr><td>Szülő attribútum</td><td>' + esc(atSub.name) + '</td></tr>' +
+        '<tr><td>Entitás</td><td>' + esc(entSub.name) + '</td></tr>' +
+        '</table>' +
+        '<div class="hint" style="margin-top:8px">Összetett attribútum része; a vásznon a(z) „' +
+          esc(atSub.name) + '” attribútum mellett jelenik meg.</div>' +
+        '<div class="file-row" style="margin-top:10px">' +
+        '<button data-act="sub-add">+ Alattribútum</button>' +
+        '<button data-act="sub-del">Törlés</button></div>';
+      var sni = box.querySelector('[data-f="sname"]');
+      sni.oninput = function () { subItem.name = sni.value; this.touch(); this.render(); }.bind(this);
+      sni.onchange = function () { this.renderProps(); }.bind(this);
+      box.querySelector('[data-act="sub-add"]').onclick = function () {
+        this.addSubs(entSub, atSub, 1);
+        this.touch();
+        this.select({ kind: "attr", id: atSub.id, owner: entSub.id });
+      }.bind(this);
+      box.querySelector('[data-act="sub-del"]').onclick = function () {
+        this.removeSub(entSub, atSub, subItem.id);
+        this.touch();
+        this.select(null);
+      }.bind(this);
       return;
     }
 
@@ -4365,6 +4734,8 @@
         self.addEntity(p.x, p.y);
       } else if (act === "add-attr") {
         self.addAttrToSelected();
+      } else if (act === "add-sub") {
+        self.addSubToSelected();
       } else if (act === "add-table") {
         var rt = self.svg.getBoundingClientRect();
         var pt = self.toWorld(rt.left + rt.width / 2, rt.top + rt.height / 2);
@@ -4395,8 +4766,6 @@
         self.downloadPNG();
       } else if (act === "theme") {
         self.toggleTheme();
-      } else if (act === "upload") {
-        root.querySelector('[data-role="file"]').click();
       }
     });
 

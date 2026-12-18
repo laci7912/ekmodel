@@ -13,7 +13,7 @@ A bal felső **címre kattintva** váltasz a két vászon között: `EK-vászon`
 | `ek-editor.js` | A szerkesztő teljes logikája | igen |
 | `ek-editor.css` | A szerkesztő stílusai | igen |
 | `pelda-beagyazas.html` | Példa: hogyan ágyazd be más oldalba | igen (opcionális) |
-| `pelda-ek-modell.json` | Mintamodell (gyenge egyed, többértékű és származtatott attribútum, azonosító kapcsolat, teljes részvétel, háromágú kapcsolat) | igen (opcionális) |
+| `pelda-ek-modell.json` | Mintamodell (gyenge egyed, többértékű, származtatott és összetett attribútum, azonosító kapcsolat, teljes részvétel, háromágú kapcsolat) | igen (opcionális) |
 | `pelda-r-modell.json` | Relációs mintamodell (4 tábla, PK/FK, mezőtől mezőig futó 1 : 1 és 1 : ∞ kapcsolatok, egy PK-ra több kapcsolat) az R-vászonhoz | igen (opcionális) |
 | `elonezet.svg.html` | Statikus jelöléslap, nem kell JS hozzá | opcionális |
 | `EK-modul-terv.md` | Tervezési dokumentum | opcionális |
@@ -40,7 +40,15 @@ nincs más teendő.
 
 - **dupla kattintás** üres vászonra → új entitás (nem kerül meglévő elemre;
   ha kell, a nézet kicsinyít, hogy kiférjen)
-- **dupla kattintás** entitásra / attribútumra → átnevezés
+- **dupla kattintás** entitásra / attribútumra / alattribútumra → átnevezés
+- **+ Alattribútum** (a fejlécben vagy az attribútum oldalsávján): a kijelölt
+  attribútumot **összetetté** alakítja, és első alkalommal **két
+  alattribútumot** hoz létre (`alattribútum1`, `alattribútum2`); minden további
+  kattintás egyesével ad hozzá újat. Az alattribútumok a szülő attribútum
+  külső oldalán jelennek meg, külön kijelölhetők; a vásznon dupla
+  kattintással, az oldalsávon az „Alattribútumok” listájában átnevezhetők, a
+  listában a × jellel (vagy kijelölés után a Delete billentyűvel) törölhetők.
+  Az utolsó alattribútum törlésekor az attribútum visszaváltozik *Egyszerűvé*.
 - **kattintás az 1 / N / M címkére** → számosság váltása (1 → N → M)
 - **Kapcsolat** gomb → zöld fogantyúk; húzd egyikből a másikba
 - **kapcsolat kijelölése** → oldalsávon név, számosság, részvétel,
@@ -55,9 +63,10 @@ nincs más teendő.
 - **Ctrl + görgő** → nagyítás; **egérgörgő** → görgetés
 - **kijelölt elem törlése** → az oldalsáv *Törlés* gombja vagy a **Delete**
   billentyű; **Ctrl+S** → mentés
-- A **főmenüben** nincs külön *Törlés* és *Elrendezés* gomb (a törlés az
-  oldalsávon és a Delete billentyűvel érhető el; az automatikus elrendezés
-  programozottan az `arrange()` metódussal hívható).
+- A **főmenüben** nincs külön *Törlés*, *Elrendezés* és *Fájl* gomb (a törlés
+  az oldalsávon és a Delete billentyűvel érhető el; az automatikus elrendezés
+  programozottan az `arrange()` metódussal hívható; a JSON fájl betöltése
+  programozottan az `upload(file)` metódussal lehetséges).
 
 ## R-vászon (relációs adatmodell)
 
@@ -135,12 +144,13 @@ egyik modellt sem módosítja.
 ### Menü, mentés, export
 
 - Az R-vásznon a főmenü `+ Tábla`, `+ Mező` és `Kapcsolat` gombot mutat;
-  ugyanaz a nagyítás, téma, mentés/betöltés, letöltés, fájl, SVG és PNG működik,
+  ugyanaz a nagyítás, téma, mentés/betöltés, letöltés, SVG és PNG működik,
   mint az EK-vásznon.
 - Az R-modell a böngészőben külön kulcson marad (`ek-editor-r-v1`), így nem
-  írja felül az EK-modellt. A *Betöltés* / *Mentés* / *Letöltés* / *Fájl*
-  mindig az aktuális vászon modelljére vonatkozik. A *Fájl* a tartalom alapján
-  felismeri, hogy EK- vagy R-modellt tölt be, és a megfelelő vászonra vált.
+  írja felül az EK-modellt. A *Betöltés* / *Mentés* / *Letöltés* mindig az
+  aktuális vászon modelljére vonatkozik. JSON fájl programozottan az
+  `upload(file)` metódussal tölthető be: a tartalom alapján felismeri, hogy
+  EK- vagy R-modellt tölt be, és a megfelelő vászonra vált.
 - Az **SVG / PNG export** itt is mindig világos hátterű képet ad.
 - Kijelölés nélkül az oldalsávon **Példa** (4 táblás minta: `Személy`,
   `Hallgató`, `Oktató`, `Kurzus`; a `Személy.id` PK-ra két kapcsolat is mutat,
@@ -182,7 +192,7 @@ egyik modellt sem módosítja.
   program alapértelmezett mezőkkel tölti ki)
 - `edges[].aCard` / `bCard`: `"1"` vagy `"∞"`; 1 : 1 kapcsolatnál mindkettő
   `"1"`, és ha mindkét mező PK, a program betöltéskor is 1 : 1-re állítja
-- A `pelda-r-modell.json` fájl betölthető a *Fájl* gombbal.
+- A `pelda-r-modell.json` fájl programozottan az `upload(file)` metódussal tölthető be.
 
 ## Megjelenítés
 
@@ -195,6 +205,7 @@ egyik modellt sem módosítja.
 | Ellipszis | Egyszerű attribútum | egy egyed tulajdonsága | attribútum → *Fajta: Egyszerű* |
 | Dupla ellipszis | Többértékű attribútum | több érték tartozhat hozzá | attribútum → *Fajta: Többértékű* |
 | Szaggatott ellipszis | Származtatott attribútum | más adatokból számítható | attribútum → *Fajta: Származtatott* |
+| Ellipszis + alattribútumok | Összetett attribútum | részekre bontható, alattribútumokból áll | attribútum → *Fajta: Összetett* vagy *+ Alattribútum* |
 | Aláhúzott | Kulcsattribútum | egyedpéldány azonosítására szolgál | attribútum → *Elsődleges kulcs* |
 | Rombusz | Kapcsolat | egyedek közötti kapcsolat | alapértelmezés |
 | Dupla rombusz | Azonosító kapcsolat | gyenge egyed azonosításában részt vesz | kapcsolat → *Azonosító kapcsolat* |
@@ -227,6 +238,14 @@ egyik modellt sem módosítja.
 - **Attribútumok körben**: az entitás attribútumai nem egy pontból indulnak, hanem
   a téglalap körül, különböző oldalakon helyezkednek el – így sok attribútum is
   elfér. A vonal mindig a doboz szélétől indul, és az ellipszis szélénél ér véget.
+- **Összetett attribútum**: a kijelölt attribútumot a fejléc vagy az oldalsáv
+  *+ Alattribútum* gombja alakítja összetetté. Első alkalommal két
+  alattribútum jön létre, utána minden kattintás eggyel bővíti a listát (pl.
+  `cím` → `irányítószám`, `város`, `kerület`, `utca`, `házszám`). Az
+  alattribútumok a szülő attribútum külső oldalán, legyezőszerűen helyezkednek
+  el vékonyabb ellipszisekkel és összekötő vonalakkal; az elrendezés kerüli a
+  többi elemet és vonalat. A kezdő minta `cím` attribútuma 5 alattribútummal
+  szemlélteti ezt.
 - **Új entitás** (`+ Entitás` gomb vagy dupla kattintás a vászonra): a kért pont
   körül, a látható vásznon belül keres szabad helyet, és nem kerül rá meglévő
   entitásra, attribútumra, gyémántra vagy kapcsolatvonalra. Ha a látható
@@ -271,7 +290,14 @@ Wordbe / feladatlapba beillesztve azonnal használható:
       "attrs": [
         { "id": "n11", "name": "neptun", "key": true,  "kind": "simple" },
         { "id": "n12", "name": "telefon", "key": false, "kind": "multi" },
-        { "id": "n13", "name": "életkor", "key": false, "kind": "derived" }
+        { "id": "n13", "name": "életkor", "key": false, "kind": "derived" },
+        { "id": "n14", "name": "cím", "key": false, "kind": "composite",
+          "subs": [
+            { "id": "n14a", "name": "irányítószám" },
+            { "id": "n14b", "name": "város" },
+            { "id": "n14c", "name": "utca" },
+            { "id": "n14d", "name": "házszám" }
+          ] }
       ] }
   ],
   "edges": [
@@ -286,7 +312,12 @@ Wordbe / feladatlapba beillesztve azonnal használható:
 ```
 
 - `weak`: `true` = gyenge egyed (dupla téglalap)
-- `kind`: `simple` | `multi` | `derived` (egyszerű / többértékű / származtatott)
+- `kind`: `simple` | `multi` | `derived` | `composite` (egyszerű /
+  többértékű / származtatott / összetett)
+- `subs`: csak összetett attribútumnál, az alattribútumok listája
+  (`{ "id": "...", "name": "..." }`); hiányzó vagy üres lista esetén a
+  program betöltéskor két alattribútumot hoz létre, nem összetett
+  attribútumnál a felesleges `subs` törlődik
 - `key`: `true` = kulcsattribútum (aláhúzott)
 - `aCard` / `bCard` / `cCard`: `1`, `N` vagy `M`
 - `aPart` / `bPart` / `cPart`: `partial` (egy vonal) vagy `total` (dupla vonal)
@@ -301,7 +332,8 @@ Wordbe / feladatlapba beillesztve azonnal használható:
 - `theme`: az export mindig `"light"`; a felület témáját a böngésző tárolja
 - A mentés a böngésző `localStorage`-ába megy (`ek-editor-v2` kulcs,
   `version: 4` tartalommal; a korábbi mentések automatikusan átalakulnak).
-- **Letöltés** gomb: JSON fájl; **Fájl** gomb: JSON visszatöltése.
+- **Letöltés** gomb: JSON fájl mentése; a fejlécben nincs *Fájl* gomb (a JSON
+  fájl programozottan az `upload(file)` metódussal tölthető vissza).
 - **SVG** / **PNG** gomb: világos kép a modellről (feladatlapba illesztéshez).
 
 ## API
@@ -312,6 +344,7 @@ var ed = document.querySelector("[data-ek-editor]").__ekEditor;
 ed.serialize();        // teljes modell objektumként
 ed.toJSON();           // export: ugyanaz, mindig theme: "light"
 ed.normalize(data);    // modell betöltése (pl. fetch-elt JSON)
+ed.upload(file);       // JSON fájl betöltése (EK vagy R modell a tartalom szerint)
 ed.setTheme("light");  // világos / sötét téma ("light" | "dark")
 ed.svgExport();        // világos SVG forrás szövegként (string)
 ed.downloadSVG();      // világos SVG letöltése
