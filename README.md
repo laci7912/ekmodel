@@ -75,6 +75,12 @@ nincs más teendő.
   A *Tulajdonságok* fejlécében a **+** / **−** gomb a teljes oldalsáv
   betűméretét állítja (a vászon nagyításához hasonlóan, % jelzéssel); a
   beállítás és a blokkok állapota a böngészőben megmarad.
+- **Vászon és oldalsáv mérete**: a kettő között látható jelre kattintva az
+  egérrel megfogva jobbra-balra húzható (a vászon és az oldalsáv egymás
+  rovására változik), vagy a jel fókuszban maradása után a **← / →**
+  nyilakkal állítható (Shift: nagyobb lépés, Home: alapméret). Dupla
+  kattintás a jelre szintén az alapméretet állítja vissza; a szélesség a
+  böngészőben megmarad (`ek-editor-side-w` kulcs).
 - **Telefonos nézetben** (legfeljebb 700 px széles kijelző) a fejléc egy
   sorban, tömör feliratokkal jelenik meg, az oldalsáv keskenyebb és arányosan
   kisebb betűvel jelenik meg, hogy több hely maradjon a vászonnak; első

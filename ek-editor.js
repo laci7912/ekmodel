@@ -33,7 +33,10 @@
   var STORE_THEME_KEY = "ek-editor-theme";
   var STORE_SIDE_KEY = "ek-editor-side-scale";
   var STORE_SEC_KEY = "ek-editor-side-sec";
+  var STORE_SIDE_W_KEY = "ek-editor-side-w";
   var SIDE_MIN = 0.6, SIDE_MAX = 1.6;
+  var SIDE_W_DEFAULT = 300, SIDE_W_MIN = 170, SIDE_W_MAX = 640;
+  var SIDE_CANVAS_MIN = 200;
   var instance = 0;
 
   // magyarázatok – ezek jelennek meg az elem fölé vive az egeret
@@ -184,6 +187,7 @@
     '    <div data-role="overlay" contenteditable="false" spellcheck="false"></div>',
     '    <div data-role="empty">Dupla kattintás a vászonra: új entitás.</div>',
     '  </div>',
+    '  <div class="side-resizer" data-role="resizer" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Oldalsáv szélessége" title="Húzd az egérrel, vagy a ← / → nyilakkal állítsd (dupla kattintás: alapméret)"></div>',
     '  <aside>',
     '    <section class="side-sec" data-sec="props">',
     '      <h2 class="sec-head">',
@@ -290,6 +294,7 @@
     this.initSide();
     this.bindUI();
     this.bindCanvas();
+    this.bindSideResizer();
     this.bindTips();
 
     var savedTheme = null;
@@ -316,15 +321,22 @@
     } catch (err) {}
     this.sideScale = sc;
 
+    var sw = null;
+    try {
+      var rawW = localStorage.getItem(STORE_SIDE_W_KEY);
+      if (rawW !== null) {
+        var wv = parseFloat(rawW);
+        if (isFinite(wv)) sw = clamp(wv, SIDE_W_MIN, SIDE_W_MAX);
+      }
+    } catch (err) {}
+    this.sideW = sw;
+
     var col = null;
     try {
       var rawc = localStorage.getItem(STORE_SEC_KEY);
       if (rawc) col = JSON.parse(rawc);
     } catch (err) { col = null; }
-    var narrow = false;
-    try {
-      narrow = !!(window.matchMedia && window.matchMedia("(max-width:700px)").matches);
-    } catch (err) {}
+    var narrow = this.isNarrow();
     // telefonos nézetben első használatkor a nem szerkesztő blokkok csukva
     if ((!col || typeof col !== "object") && narrow) {
       col = { legend: true, status: true, hint: true };
@@ -338,6 +350,115 @@
     };
     this.applySideScale();
     this.applySideSections();
+    this.applySideWidth();
+  };
+
+  EKEditor.prototype.isNarrow = function () {
+    try {
+      return !!(window.matchMedia && window.matchMedia("(max-width:700px)").matches);
+    } catch (err) { return false; }
+  };
+
+  EKEditor.prototype.applySideWidth = function () {
+    if (this.sideW === null || this.sideW === undefined) {
+      this.root.style.removeProperty("--side-w");
+    } else {
+      this.root.style.setProperty("--side-w", Math.round(this.sideW) + "px");
+    }
+  };
+
+  EKEditor.prototype.sideWidthLimits = function () {
+    var main = this.root.querySelector("main");
+    var mainW = main ? main.getBoundingClientRect().width : 0;
+    var max = mainW > 0
+      ? Math.max(SIDE_W_MIN, Math.min(SIDE_W_MAX, mainW - SIDE_CANVAS_MIN))
+      : SIDE_W_MAX;
+    return { min: Math.min(SIDE_W_MIN, max), max: max };
+  };
+
+  EKEditor.prototype.clampSideWidth = function () {
+    if (this.sideW === null || this.sideW === undefined || this.isNarrow()) return;
+    var lim = this.sideWidthLimits();
+    if (this.sideW < lim.min || this.sideW > lim.max) {
+      this.sideW = clamp(this.sideW, lim.min, lim.max);
+      this.applySideWidth();
+    }
+  };
+
+  // A vászon és az oldalsáv közötti húzó jel: a jelre kattintva egérrel
+  // (megfogva) jobbra-balra húzható, vagy a ← / → nyilakkal állítható.
+  // A beállítás a böngészőben megmarad.
+  EKEditor.prototype.bindSideResizer = function () {
+    var self = this, rz = this.root.querySelector('[data-role="resizer"]');
+    var aside = this.root.querySelector("aside");
+    if (!rz || !aside) return;
+    var start = null;
+
+    function persist() {
+      try {
+        if (self.sideW !== null && self.sideW !== undefined)
+          localStorage.setItem(STORE_SIDE_W_KEY, String(self.sideW));
+      } catch (err) {}
+    }
+    function setWidth(w, redraw) {
+      var lim = self.sideWidthLimits();
+      self.sideW = Math.round(clamp(w, lim.min, lim.max));
+      self.applySideWidth();
+      if (redraw) self.render();
+    }
+    function currentWidth() {
+      return aside.getBoundingClientRect().width || self.sideW || SIDE_W_DEFAULT;
+    }
+    function move(ev) {
+      if (!start) return;
+      setWidth(start.w - (ev.clientX - start.x), false);
+    }
+    function end() {
+      if (!start) return;
+      start = null;
+      self.root.classList.remove("resizing");
+      rz.classList.remove("dragging");
+      persist();
+      self.render();
+    }
+
+    rz.addEventListener("pointerdown", function (ev) {
+      if (ev.button !== undefined && ev.button !== 0) return;
+      start = { x: ev.clientX, w: currentWidth() };
+      self.root.classList.add("resizing");
+      rz.classList.add("dragging");
+      try { rz.focus({ preventScroll: true }); } catch (err) { try { rz.focus(); } catch (e2) {} }
+      try { rz.setPointerCapture(ev.pointerId); } catch (err) {}
+      ev.preventDefault();
+      ev.stopPropagation();
+    });
+    rz.addEventListener("pointermove", move);
+    rz.addEventListener("pointerup", end);
+    rz.addEventListener("pointercancel", end);
+    window.addEventListener("pointermove", function (ev) { if (start) move(ev); });
+    window.addEventListener("pointerup", function () { if (start) end(); });
+    window.addEventListener("pointercancel", function () { if (start) end(); });
+
+    // billentyűzet: ← szélesíti az oldalsávot (a jel balra mozdul),
+    // → szűkíti; Shift nagyobb lépés; Home visszaállítja az alapméretet
+    rz.addEventListener("keydown", function (ev) {
+      var step = ev.shiftKey ? 50 : 10;
+      if (ev.key === "ArrowLeft") {
+        ev.preventDefault(); ev.stopPropagation();
+        setWidth(currentWidth() + step, true); persist();
+      } else if (ev.key === "ArrowRight") {
+        ev.preventDefault(); ev.stopPropagation();
+        setWidth(currentWidth() - step, true); persist();
+      } else if (ev.key === "Home") {
+        ev.preventDefault(); ev.stopPropagation();
+        setWidth(SIDE_W_DEFAULT, true); persist();
+      }
+    });
+
+    rz.addEventListener("dblclick", function () {
+      setWidth(SIDE_W_DEFAULT, true);
+      persist();
+    });
   };
 
   EKEditor.prototype.applySideScale = function () {
@@ -4998,7 +5119,7 @@
 
     window.addEventListener("keydown", function (ev) {
       var t = ev.target;
-      if (t instanceof Element && t.closest("input,textarea,select")) return;
+      if (t instanceof Element && t.closest("input,textarea,select,[data-role='resizer']")) return;
       if (self.overlay.style.display !== "none") return;
       if (!self.root.isConnected) return;
 
@@ -5032,7 +5153,7 @@
       }
     });
 
-    window.addEventListener("resize", function () { self.render(); });
+    window.addEventListener("resize", function () { self.clampSideWidth(); self.render(); });
   };
 
   /* ------------------------------------------------------------------ */

@@ -75,8 +75,33 @@
 .ek-app .zoomlbl{color:var(--muted); min-width:46px; text-align:center; font-variant-numeric:tabular-nums}
 
 /* ---------- munkaterület ---------- */
-.ek-app main{display:flex; flex:1; min-height:0}
-.ek-app [data-role="canvas"]{flex:1; position:relative; overflow:hidden; touch-action:none}
+.ek-app main{display:flex; flex:1; min-height:0; position:relative}
+.ek-app [data-role="canvas"]{flex:1; min-width:0; position:relative; overflow:hidden; touch-action:none}
+/* vászon és oldalsáv közötti húzó jel: egérrel vagy nyilakkal állítható */
+.ek-app .side-resizer{
+  flex:0 0 11px; width:11px; position:relative; cursor:col-resize;
+  background:var(--bg); touch-action:none; outline:none;
+}
+.ek-app .side-resizer::before{
+  content:""; position:absolute; top:0; bottom:0; left:5px; width:1px;
+  background:var(--line); transition:background .12s, left .12s, width .12s;
+}
+.ek-app .side-resizer::after{
+  content:""; position:absolute; left:3px; top:50%; width:5px; height:46px;
+  margin-top:-23px; border-radius:3px; background:var(--attr-stroke);
+  transition:background .12s, box-shadow .12s;
+}
+.ek-app .side-resizer:hover::before,
+.ek-app .side-resizer:focus::before,
+.ek-app .side-resizer.dragging::before,
+.ek-app.resizing .side-resizer::before{left:4px; width:3px; background:var(--accent)}
+.ek-app .side-resizer:hover::after,
+.ek-app .side-resizer:focus::after,
+.ek-app .side-resizer.dragging::after,
+.ek-app.resizing .side-resizer::after{background:var(--accent); box-shadow:0 0 0 3px var(--glow)}
+.ek-app.resizing{cursor:col-resize; user-select:none}
+.ek-app.resizing [data-role="canvas"],
+.ek-app.resizing [data-role="svg"]{cursor:col-resize}
 .ek-app [data-role="canvas"].pan{cursor:grab}
 .ek-app [data-role="canvas"].panning{cursor:grabbing}
 .ek-app [data-role="svg"]{display:block; width:100%; height:100%; user-select:none}
@@ -177,8 +202,8 @@
 
 /* ---------- oldalsáv ---------- */
 .ek-app aside{
-  width:300px; flex:0 0 300px; background:var(--panel);
-  border-left:1px solid var(--line); padding:14px; overflow:auto;
+  width:var(--side-w, 300px); flex:0 0 var(--side-w, 300px); background:var(--panel);
+  padding:14px; overflow:auto;
   font-size:calc(14px * var(--side-scale, 1));
 }
 .ek-app aside .side-sec + .side-sec{margin-top:20px}
@@ -336,8 +361,10 @@
   .ek-app .zoomlbl{min-width:18px; font-size:8px}
   .ek-app header button[data-short]{font-size:0}
   .ek-app header button[data-short]::after{content:attr(data-short); font-size:8px}
+  .ek-app .side-resizer{display:none}
   .ek-app aside{
     width:min(40vw, 185px); flex:0 0 min(40vw, 185px);
+    border-left:1px solid var(--line);
     padding:7px 6px; font-size:calc(10.5px * var(--side-scale, 1));
   }
   .ek-app aside .side-sec + .side-sec{margin-top:10px}
