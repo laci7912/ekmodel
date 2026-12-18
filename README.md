@@ -65,8 +65,20 @@ nincs más teendő.
   billentyű; **Ctrl+S** → mentés
 - A **főmenüben** nincs külön *Törlés*, *Elrendezés* és *Fájl* gomb (a törlés
   az oldalsávon és a Delete billentyűvel érhető el; az automatikus elrendezés
-  programozottan az `arrange()` metódussal hívható; a JSON fájl betöltése
-  programozottan az `upload(file)` metódussal lehetséges).
+  programozottan az `arrange()` metódussal hívható). A **Betöltés** gomb
+  fájlválasztót nyit, és JSON fájlból tölt be (a tartalom alapján EK- vagy
+  R-modellt); a böngészőben mentett modell a kijelölés nélküli oldalsáv
+  *Mentett* gombjával (vagy programozottan a `load()` / `upload(file)`
+  metódussal) tölthető be.
+- **Oldalsáv**: a blokkok – *Tulajdonságok*, *Jelmagyarázat*, *Állapot*, *Súgó*
+  – fejléce melletti nyíl (fül) kattintásával külön-külön be- és kicsukhatók.
+  A *Tulajdonságok* fejlécében a **+** / **−** gomb a teljes oldalsáv
+  betűméretét állítja (a vászon nagyításához hasonlóan, % jelzéssel); a
+  beállítás és a blokkok állapota a böngészőben megmarad.
+- **Telefonos nézetben** (legfeljebb 700 px széles kijelző) a fejléc egy
+  sorban, tömör feliratokkal jelenik meg, az oldalsáv keskenyebb és arányosan
+  kisebb betűvel jelenik meg, hogy több hely maradjon a vászonnak; első
+  használatkor a *Jelmagyarázat*, az *Állapot* és a *Súgó* blokk csukva van.
 
 ## R-vászon (relációs adatmodell)
 
@@ -148,9 +160,11 @@ egyik modellt sem módosítja.
   mint az EK-vásznon.
 - Az R-modell a böngészőben külön kulcson marad (`ek-editor-r-v1`), így nem
   írja felül az EK-modellt. A *Betöltés* / *Mentés* / *Letöltés* mindig az
-  aktuális vászon modelljére vonatkozik. JSON fájl programozottan az
-  `upload(file)` metódussal tölthető be: a tartalom alapján felismeri, hogy
-  EK- vagy R-modellt tölt be, és a megfelelő vászonra vált.
+  aktuális vászon modelljére vonatkozik. A *Betöltés* gomb JSON fájlt kér be:
+  a tartalom alapján felismeri, hogy EK- vagy R-modellt tölt be, és a
+  megfelelő vászonra vált (programozottan ugyanezt teszi az `upload(file)`
+  metódus); a böngészőben mentett modell az oldalsáv *Mentett* gombjával
+  tölthető vissza.
 - Az **SVG / PNG export** itt is mindig világos hátterű képet ad.
 - Kijelölés nélkül az oldalsávon **Példa** (4 táblás minta: `Személy`,
   `Hallgató`, `Oktató`, `Kurzus`; a `Személy.id` PK-ra két kapcsolat is mutat,
@@ -334,8 +348,9 @@ Wordbe / feladatlapba beillesztve azonnal használható:
 - `theme`: az export mindig `"light"`; a felület témáját a böngésző tárolja
 - A mentés a böngésző `localStorage`-ába megy (`ek-editor-v2` kulcs,
   `version: 4` tartalommal; a korábbi mentések automatikusan átalakulnak).
-- **Letöltés** gomb: JSON fájl mentése; a fejlécben nincs *Fájl* gomb (a JSON
-  fájl programozottan az `upload(file)` metódussal tölthető vissza).
+- **Letöltés** gomb: JSON fájl mentése; a fejlécben nincs *Fájl* gomb – a JSON
+  fájl a *Betöltés* gombbal (fájlválasztóval) vagy programozottan az
+  `upload(file)` metódussal tölthető vissza.
 - **SVG** / **PNG** gomb: világos kép a modellről (feladatlapba illesztéshez).
 
 ## API
@@ -348,6 +363,7 @@ ed.toJSON();           // export: ugyanaz, mindig theme: "light"
 ed.normalize(data);    // modell betöltése (pl. fetch-elt JSON)
 ed.upload(file);       // JSON fájl betöltése (EK vagy R modell a tartalom szerint)
 ed.setTheme("light");  // világos / sötét téma ("light" | "dark")
+ed.setSideScale(1.1);  // oldalsáv betűmérete (0.6–1.6, alapértelmezés 1)
 ed.svgExport();        // világos SVG forrás szövegként (string)
 ed.downloadSVG();      // világos SVG letöltése
 ed.downloadPNG();      // világos PNG letöltése (2×)

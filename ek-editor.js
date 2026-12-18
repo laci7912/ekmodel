@@ -31,6 +31,9 @@
   var STORE_KEY = "ek-editor-v2";
   var STORE_R_KEY = "ek-editor-r-v1";
   var STORE_THEME_KEY = "ek-editor-theme";
+  var STORE_SIDE_KEY = "ek-editor-side-scale";
+  var STORE_SEC_KEY = "ek-editor-side-sec";
+  var SIDE_MIN = 0.6, SIDE_MAX = 1.6;
   var instance = 0;
 
   // magyarázatok – ezek jelennek meg az elem fölé vive az egeret
@@ -143,14 +146,14 @@
 
   var TEMPLATE = [
     '<header>',
-    '  <h1 data-act="view-toggle" title="Váltás: R-vászon (relációs modell)">EK-<span>vászon</span> <em>⇄</em></h1>',
+    '  <h1 data-act="view-toggle" title="Váltás: R-vászon (relációs modell)"><span class="hname">EK</span><span class="hsub">-vászon</span> <em>⇄</em></h1>',
     '  <span class="btnrow">',
-    '  <button data-act="add-entity" data-only="ek" class="on">+ Entitás</button>',
-    '  <button data-act="add-attr" data-only="ek">+ Attribútum</button>',
-    '  <button data-act="add-sub" data-only="ek" title="A kijelölt attribútumot összetetté alakítja alattribútumokkal">+ Alattribútum</button>',
-    '  <button data-act="add-table" data-only="r" class="on" hidden>+ Tábla</button>',
-    '  <button data-act="add-field" data-only="r" hidden>+ Mező</button>',
-    '  <button data-act="link">Kapcsolat</button>',
+    '  <button data-act="add-entity" data-only="ek" data-short="+E" class="on">+ Entitás</button>',
+    '  <button data-act="add-attr" data-only="ek" data-short="+A">+ Attribútum</button>',
+    '  <button data-act="add-sub" data-only="ek" data-short="+Al" title="A kijelölt attribútumot összetetté alakítja alattribútumokkal">+ Alattribútum</button>',
+    '  <button data-act="add-table" data-only="r" data-short="+T" class="on" hidden>+ Tábla</button>',
+    '  <button data-act="add-field" data-only="r" data-short="+M" hidden>+ Mező</button>',
+    '  <button data-act="link" data-short="Kapcs.">Kapcsolat</button>',
     '  </span>',
     '  <span class="btnrow">',
     '  <span class="zoomlbl" data-role="zoom">100%</span>',
@@ -160,9 +163,9 @@
     '  </span>',
     '  <span class="spacer"></span>',
     '  <span class="btnrow">',
-    '  <button data-act="save" title="Mentés a böngészőbe">Mentés</button>',
-    '  <button data-act="load" title="Betöltés a böngészőből">Betöltés</button>',
-    '  <button data-act="download" title="Mentés JSON fájlba">Letöltés</button>',
+    '  <button data-act="save" data-short="Ment" title="Mentés a böngészőbe">Mentés</button>',
+    '  <button data-act="load" data-short="Bet" title="Betöltés JSON fájlból">Betöltés</button>',
+    '  <button data-act="download" data-short="Let" title="Mentés JSON fájlba">Letöltés</button>',
     '  <button data-act="export-svg" title="Világos SVG kép (feladatlaphoz)">SVG</button>',
     '  <button data-act="export-png" title="Világos PNG kép (feladatlaphoz)">PNG</button>',
     '  </span>',
@@ -182,14 +185,29 @@
     '    <div data-role="empty">Dupla kattintás a vászonra: új entitás.</div>',
     '  </div>',
     '  <aside>',
-    '    <h2>Tulajdonságok</h2>',
-    '    <div data-role="props"></div>',
-    '    <h2>Jelmagyarázat</h2>',
-    '    <div class="legend" data-role="legend"></div>',
-    '    <h2>Súgó</h2>',
-    '    <div class="hint" data-role="hint"></div>',
-    '    <h2>Állapot</h2>',
-    '    <div class="hint" data-role="status">–</div>',
+    '    <section class="side-sec" data-sec="props">',
+    '      <h2 class="sec-head">',
+    '        <button type="button" class="sec-toggle" data-act="sec-toggle" data-sec="props" aria-expanded="true" title="Be- / kicsukás"><span class="chev">▾</span><span class="sec-title">Tulajdonságok</span></button>',
+    '        <span class="fontctl" title="Oldalsáv betűmérete">',
+    '          <span class="fontlbl" data-role="side-font">100%</span>',
+    '          <button type="button" data-act="side-font-in" title="Nagyobb betű">+</button>',
+    '          <button type="button" data-act="side-font-out" title="Kisebb betű">−</button>',
+    '        </span>',
+    '      </h2>',
+    '      <div class="sec-body" data-role="props"></div>',
+    '    </section>',
+    '    <section class="side-sec" data-sec="legend">',
+    '      <h2 class="sec-head"><button type="button" class="sec-toggle" data-act="sec-toggle" data-sec="legend" aria-expanded="true" title="Be- / kicsukás"><span class="chev">▾</span><span class="sec-title">Jelmagyarázat</span></button></h2>',
+    '      <div class="sec-body legend" data-role="legend"></div>',
+    '    </section>',
+    '    <section class="side-sec" data-sec="status">',
+    '      <h2 class="sec-head"><button type="button" class="sec-toggle" data-act="sec-toggle" data-sec="status" aria-expanded="true" title="Be- / kicsukás"><span class="chev">▾</span><span class="sec-title">Állapot</span></button></h2>',
+    '      <div class="sec-body hint" data-role="status">–</div>',
+    '    </section>',
+    '    <section class="side-sec" data-sec="hint">',
+    '      <h2 class="sec-head"><button type="button" class="sec-toggle" data-act="sec-toggle" data-sec="hint" aria-expanded="true" title="Be- / kicsukás"><span class="chev">▾</span><span class="sec-title">Súgó</span></button></h2>',
+    '      <div class="sec-body hint" data-role="hint"></div>',
+    '    </section>',
     '  </aside>',
     '</main>',
     '<div data-role="tip"></div>'
@@ -269,6 +287,7 @@
       lastTap: null
     };
 
+    this.initSide();
     this.bindUI();
     this.bindCanvas();
     this.bindTips();
@@ -282,6 +301,74 @@
     this.loadR(true);
     this.select(null);
   }
+
+  /* ------------------------------------------------------------------ */
+  /* oldalsáv: betűméret és összecsukható blokkok                        */
+  /* ------------------------------------------------------------------ */
+  EKEditor.prototype.initSide = function () {
+    var sc = 1;
+    try {
+      var raw = localStorage.getItem(STORE_SIDE_KEY);
+      if (raw !== null) {
+        var v = parseFloat(raw);
+        if (isFinite(v)) sc = clamp(v, SIDE_MIN, SIDE_MAX);
+      }
+    } catch (err) {}
+    this.sideScale = sc;
+
+    var col = null;
+    try {
+      var rawc = localStorage.getItem(STORE_SEC_KEY);
+      if (rawc) col = JSON.parse(rawc);
+    } catch (err) { col = null; }
+    var narrow = false;
+    try {
+      narrow = !!(window.matchMedia && window.matchMedia("(max-width:700px)").matches);
+    } catch (err) {}
+    // telefonos nézetben első használatkor a nem szerkesztő blokkok csukva
+    if ((!col || typeof col !== "object") && narrow) {
+      col = { legend: true, status: true, hint: true };
+    }
+    col = col || {};
+    this.sideCollapsed = {
+      props: !!col.props,
+      legend: !!col.legend,
+      status: !!col.status,
+      hint: !!col.hint
+    };
+    this.applySideScale();
+    this.applySideSections();
+  };
+
+  EKEditor.prototype.applySideScale = function () {
+    this.root.style.setProperty("--side-scale", String(this.sideScale));
+    var lbl = this.root.querySelector('[data-role="side-font"]');
+    if (lbl) lbl.textContent = Math.round(this.sideScale * 100) + "%";
+  };
+
+  EKEditor.prototype.setSideScale = function (v) {
+    this.sideScale = clamp(Math.round(v * 100) / 100, SIDE_MIN, SIDE_MAX);
+    this.applySideScale();
+    try { localStorage.setItem(STORE_SIDE_KEY, String(this.sideScale)); } catch (err) {}
+  };
+
+  EKEditor.prototype.applySideSections = function () {
+    var secs = this.root.querySelectorAll("aside .side-sec");
+    for (var i = 0; i < secs.length; i++) {
+      var key = secs[i].getAttribute("data-sec");
+      var on = !!this.sideCollapsed[key];
+      secs[i].classList.toggle("collapsed", on);
+      var btn = secs[i].querySelector(".sec-toggle");
+      if (btn) btn.setAttribute("aria-expanded", on ? "false" : "true");
+    }
+  };
+
+  EKEditor.prototype.toggleSideSection = function (key) {
+    if (!key || !(key in this.sideCollapsed)) return;
+    this.sideCollapsed[key] = !this.sideCollapsed[key];
+    this.applySideSections();
+    try { localStorage.setItem(STORE_SEC_KEY, JSON.stringify(this.sideCollapsed)); } catch (err) {}
+  };
 
   /* ------------------------------------------------------------------ */
   /* modell                                                              */
@@ -2806,8 +2893,8 @@
     var h1 = this.root.querySelector("header h1");
     if (h1) {
       h1.innerHTML = view === "r"
-        ? 'R-<span>vászon</span> <em>\u21c4</em>'
-        : 'EK-<span>vászon</span> <em>\u21c4</em>';
+        ? '<span class="hname">R</span><span class="hsub">-vászon</span> <em>\u21c4</em>'
+        : '<span class="hname">EK</span><span class="hsub">-vászon</span> <em>\u21c4</em>';
       h1.title = view === "r"
         ? "Váltás: EK-vászon (egyed-kapcsolat modell)"
         : "Váltás: R-vászon (relációs modell)";
@@ -4062,7 +4149,8 @@
         '<div class="hint">Nincs kijelölés.<br>Kattints táblára, mezőre vagy kapcsolatra.</div>' +
         '<div class="file-row" style="margin-top:10px">' +
         '<button data-act="rseed">Példa</button>' +
-        '<button data-act="rclear">Üres vászon</button></div>';
+        '<button data-act="rclear">Üres vászon</button>' +
+        '<button data-act="rload-saved" title="Legutóbb mentett R-modell betöltése a böngészőből">Mentett</button></div>';
       box.querySelector('[data-act="rseed"]').onclick = function () {
         this.seedR(); this.touch(); this.select(null); this.fit();
       }.bind(this);
@@ -4070,6 +4158,10 @@
         if (!window.confirm("Biztosan törlöd a teljes R-modellt?")) return;
         this.normalizeR({ tables: [], edges: [] });
         this.touch(); this.select(null); this.render();
+      }.bind(this);
+      box.querySelector('[data-act="rload-saved"]').onclick = function () {
+        if (this.loadR(false)) { this.select(null); this.fit(); this.flash("Betöltve a böngészőből."); }
+        else this.flash("Nincs mentett R-modell ebben a böngészőben.");
       }.bind(this);
       return;
     }
@@ -4455,7 +4547,8 @@
         '<div class="hint">Nincs kijelölés.<br>Kattints entitásra, attribútumra vagy kapcsolatra.</div>' +
         '<div class="file-row" style="margin-top:10px">' +
         '<button data-act="seed">Példa</button>' +
-        '<button data-act="clear">Üres vászon</button></div>';
+        '<button data-act="clear">Üres vászon</button>' +
+        '<button data-act="load-saved" title="Legutóbb mentett modell betöltése a böngészőből">Mentett</button></div>';
       box.querySelector('[data-act="seed"]').onclick = function () {
         this.seed(); this.touch(); this.select(null); this.fit();
       }.bind(this);
@@ -4463,6 +4556,10 @@
         if (!window.confirm("Biztosan törlöd a teljes modellt?")) return;
         this.normalize({ entities: [], edges: [] });
         this.touch(); this.select(null); this.render();
+      }.bind(this);
+      box.querySelector('[data-act="load-saved"]').onclick = function () {
+        if (this.load(false)) { this.select(null); this.fit(); this.flash("Betöltve a böngészőből."); }
+        else this.flash("Nincs mentett modell ebben a böngészőben.");
       }.bind(this);
       return;
     }
@@ -4860,11 +4957,21 @@
       } else if (act === "save") {
         self.touch(); self.flash("Mentve a böngészőbe.");
       } else if (act === "load") {
+        // JSON fájl kiválasztása a rejtett fájlválasztóval
+        var fi = root.querySelector('[data-role="file"]');
+        if (fi) { fi.value = ""; fi.click(); }
+      } else if (act === "load-saved") {
         var loaded = self.view === "r" ? self.loadR(false) : self.load(false);
-        if (loaded) { self.select(null); self.fit(); self.flash("Betöltve."); }
+        if (loaded) { self.select(null); self.fit(); self.flash("Betöltve a böngészőből."); }
         else self.flash(self.view === "r"
           ? "Nincs mentett R-modell ebben a böngészőben."
           : "Nincs mentett modell ebben a böngészőben.");
+      } else if (act === "side-font-in") {
+        self.setSideScale((self.sideScale || 1) + 0.1);
+      } else if (act === "side-font-out") {
+        self.setSideScale((self.sideScale || 1) - 0.1);
+      } else if (act === "sec-toggle") {
+        self.toggleSideSection(btn.getAttribute("data-sec"));
       } else if (act === "download") {
         self.download();
       } else if (act === "export-svg") {
