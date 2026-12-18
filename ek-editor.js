@@ -14,8 +14,8 @@
   var NS = "http://www.w3.org/2000/svg";
   var CARDS = ["1", "N", "M"];
   var RCARDS = ["1", "\u221e"];        // relációs számosság: 1 : ∞ (egy a többhöz)
-  var RTYPES = ["INT(4)", "INT(11)", "BIGINT", "SMALLINT", "VARCHAR(50)", "VARCHAR(100)",
-    "VARCHAR(255)", "CHAR(1)", "TEXT(500)", "TEXT(1000)", "DATE", "DATETIME", "TIME",
+  var RTYPES = ["INT", "BIGINT", "SMALLINT", "VARCHAR(50)", "VARCHAR(100)",
+    "VARCHAR(255)", "CHAR(1)", "TEXT", "DATE", "DATETIME", "TIME",
     "DECIMAL(10,2)", "FLOAT", "DOUBLE", "BOOLEAN"];
   var ATTR_KINDS = ["simple", "multi", "derived", "composite"];
   var ATTR_LABELS = { simple: "Egyszerű", multi: "Többértékű", derived: "Származtatott",
@@ -52,7 +52,6 @@
       icon: '<ellipse cx="11" cy="10.5" rx="8" ry="5" stroke-dasharray="3 2.5"/>' },
     { key: "composite", label: "Összetett attribútum",
       icon: '<ellipse cx="11" cy="5.2" rx="5.4" ry="2.6"/>' +
-            '<ellipse cx="11" cy="5.2" rx="3.6" ry="1.3"/>' +
             '<path d="M8.7 7.9L4.6 13.6M11 8.1v5.7M13.3 7.9l4.1 5.7"/>' +
             '<ellipse cx="4.2" cy="15.3" rx="2.7" ry="1.5"/>' +
             '<ellipse cx="11" cy="15.9" rx="2.7" ry="1.5"/>' +
@@ -109,9 +108,9 @@
     attr:      "<b>Egyszerű attribútum</b> – egy egyed tulajdonsága.<br>Ellipszis.",
     multi:     "<b>Többértékű attribútum</b> – egy egyedhez több érték tartozhat.<br>Dupla ellipszis (pl. telefonszám, több diploma).",
     derived:   "<b>Származtatott attribútum</b> – más adatokból kiszámítható.<br>Szaggatott ellipszis (pl. életkor a születésnapból).",
-    composite: "<b>Összetett attribútum</b> – több alattribútumból áll (pl. cím: irányítószám, város, utca, házszám).<br>Az „+ Alattribútum” gombbal vehetsz fel részeket.",
+    composite: "<b>Összetett attribútum</b> – több alattribútumból áll (pl. cím: irányítószám, város, utca, házszám).<br>Egyszerű ellipszis, belőle alattribútumok ágaznak le. Az „+ Alattribútum” gombbal vehetsz fel részeket.",
     sub:       "<b>Alattribútum</b> – egy összetett attribútum része.<br>Kattints rá a szerkesztéshez; dupla kattintással átnevezhető.",
-    key:       "<b>Kulcsattribútum</b> – egyedpéldány azonosítására szolgál.<br>Aláhúzott attribútum.",
+    key:       "<b>Kulcsattribútum</b> – egyedpéldány azonosítására szolgál.<br>Aláhúzott attribútum; gyenge egyednél részleges kulcs, ezért szaggatott aláhúzás.",
     rel:       "<b>Kapcsolat</b> – egyedek közötti kapcsolat.<br>Rombusz.",
     identifying:"<b>Azonosító kapcsolat</b> – gyenge egyed azonosításában részt vevő kapcsolat.<br>Dupla rombusz.",
     partial:   "<b>Részleges részvétel</b> – a kapcsolatban való részvétel nem kötelező.<br>Egy vonal.",
@@ -121,7 +120,7 @@
   };
 
   var HINTS_EK = [
-    '<kbd>dupla katt</kbd> vászon – új entitás<br>',
+    '<kbd>dupla katt</kbd> vászon – új egyed<br>',
     '<kbd>dupla katt</kbd> elemre – átnevezés<br>',
     '<kbd>katt</kbd> az 1 / N / M címkére – váltás<br>',
     '<kbd>+ Alattribútum</kbd> – kijelölt attribútum részekre bontása<br>',
@@ -151,7 +150,7 @@
     '<header>',
     '  <h1 data-act="view-toggle" title="Váltás: R-vászon (relációs modell)"><span class="hname">EK</span><span class="hsub">-vászon</span> <em>⇄</em></h1>',
     '  <span class="btnrow">',
-    '  <button data-act="add-entity" data-only="ek" data-short="+E" class="on">+ Entitás</button>',
+    '  <button data-act="add-entity" data-only="ek" data-short="+Gy" class="on">+ Egyed</button>',
     '  <button data-act="add-attr" data-only="ek" data-short="+A">+ Attribútum</button>',
     '  <button data-act="add-sub" data-only="ek" data-short="+Al" title="A kijelölt attribútumot összetetté alakítja alattribútumokkal">+ Alattribútum</button>',
     '  <button data-act="add-table" data-only="r" data-short="+T" class="on" hidden>+ Tábla</button>',
@@ -185,7 +184,7 @@
     '      <g data-role="world"></g>',
     '    </svg>',
     '    <div data-role="overlay" contenteditable="false" spellcheck="false"></div>',
-    '    <div data-role="empty">Dupla kattintás a vászonra: új entitás.</div>',
+    '    <div data-role="empty">Dupla kattintás a vászonra: új egyed.</div>',
     '  </div>',
     '  <div class="side-resizer" data-role="resizer" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Oldalsáv szélessége" title="Húzd az egérrel, vagy a ← / → nyilakkal állítsd (dupla kattintás: alapméret)"></div>',
     '  <aside>',
@@ -986,8 +985,8 @@
     this.empty.style.display = s.entities.length ? "none" : "flex";
     this.zoomLbl.textContent = Math.round(s.zoom * 100) + "%";
     var extra = s.selected ? " · kijelölve: " +
-      ({ entity: "entitás", attr: "attribútum", sub: "alattribútum", edge: "kapcsolat" })[s.selected.kind] : "";
-    this.status.textContent = s.entities.length + " entitás · " +
+      ({ entity: "egyed", attr: "attribútum", sub: "alattribútum", edge: "kapcsolat" })[s.selected.kind] : "";
+    this.status.textContent = s.entities.length + " egyed · " +
       s.edges.length + " kapcsolat" + extra;
   };
 
@@ -1453,12 +1452,13 @@
       var kind = at.kind || "simple";
       var ga = mk("g", {
         class: "attr" + (at.key ? " key" : "") +
+               (at.key && ent.weak ? " wkey" : "") +
                (kind !== "simple" ? " " + kind : "") + (selA ? " sel" : ""),
         "data-tip": at.key ? "key" : kind
       }, this.world);
       mk("ellipse", { class: "attr-outer", cx: p.x, cy: p.y, rx: p.rx, ry: p.ry }, ga);
-      // a többértékű és az összetett attribútum dupla ellipszist kap
-      if (kind === "multi" || kind === "composite") {
+      // csak a többértékű attribútum kap dupla ellipszist
+      if (kind === "multi") {
         mk("ellipse", {
           class: "attr-inner", cx: p.x, cy: p.y,
           rx: p.rx - 3.5, ry: p.ry - 3.5
@@ -1825,7 +1825,7 @@
   EKEditor.prototype.editEntity = function (ent) {
     var w = this.entWidth(ent);
     this.openOverlay(ent.x - w / 2, ent.y - BASE_H / 2, w, BASE_H, ent.name, function (val) {
-      ent.name = (val || "").trim() || "Entitás";
+      ent.name = (val || "").trim() || "Egyed";
       this.touch();
       this.render();
       this.renderProps();
@@ -1962,7 +1962,7 @@
 
   EKEditor.prototype.addEntity = function (wx, wy) {
     var e = {
-      id: this.uid(), name: "Entitás",
+      id: this.uid(), name: "Egyed",
       x: fmt(wx === undefined ? 240 : wx),
       y: fmt(wy === undefined ? 180 : wy),
       weak: false,
@@ -1987,7 +1987,7 @@
     var s = this.state.selected;
     var ent = s && s.kind === "attr" ? this.ent(s.owner)
             : s && s.kind === "entity" ? this.ent(s.id) : null;
-    if (!ent) { this.flash("Előbb jelölj ki egy entitást."); return; }
+    if (!ent) { this.flash("Előbb jelölj ki egy egyedet."); return; }
     var at = { id: this.uid(), name: "attribútum", key: false, kind: "simple" };
     ent.attrs.push(at);
     this.touch();
@@ -2911,7 +2911,7 @@
     for (i = 0; i < s.entities.length; i++) {
       var e = s.entities[i];
       if (!e.id) e.id = this.uid();
-      if (!e.name) e.name = "Entitás";
+      if (!e.name) e.name = "Egyed";
       e.weak = !!e.weak;
       if (!Array.isArray(e.attrs)) e.attrs = [];
       for (var j = 0; j < e.attrs.length; j++) {
@@ -3080,7 +3080,7 @@
     if (this.hintBox) this.hintBox.innerHTML = this.view === "r" ? HINTS_R : HINTS_EK;
     if (this.empty) this.empty.textContent = this.view === "r"
       ? "Kattints a + Tábla gombra: új tábla négy mezővel."
-      : "Dupla kattintás a vászonra: új entitás.";
+      : "Dupla kattintás a vászonra: új egyed.";
   };
 
   EKEditor.prototype.rtable = function (id) {
@@ -4007,10 +4007,10 @@
     var t = {
       id: this.uidR(), name: name, x: 0, y: 0,
       fields: [
-        { id: this.uidR(), name: "id", type: "INT(4)", pk: true, fk: false },
+        { id: this.uidR(), name: "id", type: "INT", pk: true, fk: false },
         { id: this.uidR(), name: "név", type: "VARCHAR(100)", pk: false, fk: false },
         { id: this.uidR(), name: "dátum", type: "DATE", pk: false, fk: false },
-        { id: this.uidR(), name: "leírás", type: "TEXT(1000)", pk: false, fk: false }
+        { id: this.uidR(), name: "leírás", type: "TEXT", pk: false, fk: false }
       ]
     };
     var spot = this.findFreeSpotR(t, cx, cy);
@@ -4176,6 +4176,10 @@
         if (!f.id) f.id = this.uidR();
         if (!f.name) f.name = "mező";
         if (!f.type) f.type = "VARCHAR(100)";
+        // a régi, méretes INT/TEXT alakok szabványosítása (INT(4) → INT, TEXT(1000) → TEXT)
+        f.type = String(f.type).replace(/^\s*(INT|TEXT)\s*\(\s*\d+\s*\)\s*$/i, function (m, t) {
+          return t.toUpperCase();
+        });
         f.pk = !!f.pk;
         f.fk = !!f.fk;
         if (!f.fk) { delete f.ref; delete f.refField; }
@@ -4241,7 +4245,7 @@
     var t1 = {
       id: this.uidR(), name: "Személy", x: 70, y: 90,
       fields: [
-        { id: this.uidR(), name: "id", type: "INT(4)", pk: true, fk: false },
+        { id: this.uidR(), name: "id", type: "INT", pk: true, fk: false },
         { id: this.uidR(), name: "név", type: "VARCHAR(100)", pk: false, fk: false },
         { id: this.uidR(), name: "cím", type: "VARCHAR(150)", pk: false, fk: false },
         { id: this.uidR(), name: "telefon", type: "VARCHAR(30)", pk: false, fk: false }
@@ -4250,16 +4254,16 @@
     var t2 = {
       id: this.uidR(), name: "Hallgató", x: 70, y: 390,
       fields: [
-        { id: this.uidR(), name: "szemely_id", type: "INT(4)", pk: true, fk: true,
+        { id: this.uidR(), name: "szemely_id", type: "INT", pk: true, fk: true,
           ref: t1.id, refField: t1.fields[0].id },
         { id: this.uidR(), name: "szak", type: "VARCHAR(80)", pk: false, fk: false },
-        { id: this.uidR(), name: "évfolyam", type: "INT(4)", pk: false, fk: false }
+        { id: this.uidR(), name: "évfolyam", type: "INT", pk: false, fk: false }
       ]
     };
     var t3 = {
       id: this.uidR(), name: "Oktató", x: 600, y: 90,
       fields: [
-        { id: this.uidR(), name: "szemely_id", type: "INT(4)", pk: true, fk: true,
+        { id: this.uidR(), name: "szemely_id", type: "INT", pk: true, fk: true,
           ref: t1.id, refField: t1.fields[0].id },
         { id: this.uidR(), name: "tanszék", type: "VARCHAR(100)", pk: false, fk: false },
         { id: this.uidR(), name: "beosztás", type: "VARCHAR(60)", pk: false, fk: false }
@@ -4268,12 +4272,12 @@
     var t4 = {
       id: this.uidR(), name: "Kurzus", x: 600, y: 390,
       fields: [
-        { id: this.uidR(), name: "id", type: "INT(4)", pk: true, fk: false },
-        { id: this.uidR(), name: "oktato_id", type: "INT(4)", pk: false, fk: true,
+        { id: this.uidR(), name: "id", type: "INT", pk: true, fk: false },
+        { id: this.uidR(), name: "oktato_id", type: "INT", pk: false, fk: true,
           ref: t3.id, refField: t3.fields[0].id },
         { id: this.uidR(), name: "cím", type: "VARCHAR(120)", pk: false, fk: false },
-        { id: this.uidR(), name: "kredit", type: "INT(4)", pk: false, fk: false },
-        { id: this.uidR(), name: "leírás", type: "TEXT(1000)", pk: false, fk: false }
+        { id: this.uidR(), name: "kredit", type: "INT", pk: false, fk: false },
+        { id: this.uidR(), name: "leírás", type: "TEXT", pk: false, fk: false }
       ]
     };
     this.rstate.tables = [t1, t2, t3, t4];
@@ -4604,8 +4608,9 @@
       '.sub-line{stroke:#4a7396;stroke-width:2;fill:none}',
       '.attr.key>ellipse:not(.hit){stroke:#a35c00;stroke-width:2.2}',
       '.attr.key text{fill:#a35c00;text-decoration:underline}',
-      '.attr.multi>ellipse.attr-outer,.attr.composite>ellipse.attr-outer{fill:none;stroke:#4a7396;stroke-width:1.4}',
-      '.attr.multi.key>ellipse.attr-outer,.attr.composite.key>ellipse.attr-outer{stroke:#a35c00}',
+      '.attr.key.wkey text{text-decoration-style:dashed}',
+      '.attr.multi>ellipse.attr-outer{fill:none;stroke:#4a7396;stroke-width:1.4}',
+      '.attr.multi.key>ellipse.attr-outer{stroke:#a35c00}',
       '.attr.derived>ellipse:not(.hit){stroke-dasharray:5 4}',
       '.edge-line{stroke:#4a7396;stroke-width:2;fill:none}',
       '.part-line{stroke:#4a7396;stroke-width:2;fill:none}',
@@ -4710,7 +4715,7 @@
     var s = this.state, box = this.props, sel = s.selected;
     if (!sel) {
       box.innerHTML =
-        '<div class="hint">Nincs kijelölés.<br>Kattints entitásra, attribútumra vagy kapcsolatra.</div>' +
+        '<div class="hint">Nincs kijelölés.<br>Kattints egy egyedre, attribútumra vagy kapcsolatra.</div>' +
         '<div class="file-row" style="margin-top:10px">' +
         '<button data-act="seed">Példa</button>' +
         '<button data-act="clear">Üres vászon</button>' +
@@ -4742,7 +4747,7 @@
         '</table>' +
         '<div class="hint" style="margin-top:8px">' +
           (ent.weak
-            ? "Gyenge egyed: dupla téglalap. Azonosító kapcsolattal kösd a szülő egyedhez."
+            ? "Gyenge egyed: dupla téglalap. Azonosító kapcsolattal kösd a szülő egyedhez. A kulcsattribútuma részleges kulcs (szaggatott aláhúzás)."
             : "Önállóan nyilvántartott egyed: téglalap.") +
         '</div>' +
         '<div class="file-row" style="margin-top:10px">' +
@@ -4791,14 +4796,15 @@
           }).join("") +
         '</select></td></tr>' +
         '<tr><td>Elsődleges kulcs</td><td><input type="checkbox" data-f="akey"' + (at.key ? " checked" : "") + '></td></tr>' +
-        '<tr><td>Entitás</td><td>' + esc(owner.name) + '</td></tr>' +
+        '<tr><td>Egyed</td><td>' + esc(owner.name) + '</td></tr>' +
         '</table>' +
         '<div class="hint" style="margin-top:8px">' +
-          (isComp ? "Összetett: alattribútumokkal (pl. cím → irányítószám, város, utca, házszám). Az „+ Alattribútum” gombbal adhatsz hozzá újat."
+          (isComp ? "Összetett: egyszerű ellipszis, alattribútumokkal (pl. cím → irányítószám, város, utca, házszám). Az „+ Alattribútum” gombbal adhatsz hozzá újat."
            : at.kind === "multi" ? "Többértékű: dupla ellipszis."
            : at.kind === "derived" ? "Származtatott: szaggatott ellipszis."
            : "Egyszerű: ellipszis.") +
-          (at.key ? " Kulcs: aláhúzott." : "") +
+          (at.key ? (owner.weak ? " Részleges kulcs (gyenge egyed): szaggatott aláhúzás."
+                                : " Kulcs: aláhúzott.") : "") +
         '</div>' +
         subsHtml +
         '<div class="file-row" style="margin-top:10px">' +
@@ -4857,7 +4863,7 @@
         '<tr><td>Alattribútum</td><td></td></tr>' +
         '<tr><td colspan="2"><input data-f="sname" value="' + esc(subItem.name) + '"></td></tr>' +
         '<tr><td>Szülő attribútum</td><td>' + esc(atSub.name) + '</td></tr>' +
-        '<tr><td>Entitás</td><td>' + esc(entSub.name) + '</td></tr>' +
+        '<tr><td>Egyed</td><td>' + esc(entSub.name) + '</td></tr>' +
         '</table>' +
         '<div class="hint" style="margin-top:8px">Összetett attribútum része; a vásznon a(z) „' +
           esc(atSub.name) + '” attribútum mellett jelenik meg.</div>' +
@@ -4954,9 +4960,9 @@
           (nary
             ? "Háromágú kapcsolat: a gyémántból három vonal indul, áganként 1 / N / M számossággal."
             : amode === "both"
-              ? "A nyilak mindkét vonal végén, mindkét entitásnál vannak."
+              ? "A nyilak mindkét vonal végén, mindkét egyednél vannak."
               : amode === "to"
-                ? "A nyíl a csatlakozó vonal végén, az egyik entitásnál van. Ha a másik felé kell, használd az „Irány megfordítása” gombot."
+                ? "A nyíl a csatlakozó vonal végén, az egyik egyednél van. Ha a másik felé kell, használd az „Irány megfordítása” gombot."
                 : "A kapcsolatvonal kétvégű, nyíl nélkül. A nyíl a fenti választóval állítható.") +
         '</div>';
 

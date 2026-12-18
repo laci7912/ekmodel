@@ -119,6 +119,7 @@
 .ek-app .attr text{fill:var(--attr-ink); font-size:11.5px; text-anchor:middle;
                    dominant-baseline:middle; pointer-events:none}
 .ek-app .attr.key text{fill:var(--warn); text-decoration:underline}
+.ek-app .attr.key.wkey text{text-decoration-style:dashed}
 
 .ek-app .edge-line{stroke:var(--edge); stroke-width:2; fill:none}
 .ek-app .rel-box{fill:var(--rel-fill); stroke:var(--rel-stroke); stroke-width:2}
@@ -130,11 +131,9 @@
 
 /* gyenge egyed: dupla téglalap */
 .ek-app .ent.weak > rect.ent-outer{fill:none; stroke:var(--ent-stroke); stroke-width:1.6}
-/* többértékű és összetett attribútum: dupla ellipszis */
-.ek-app .attr.multi > ellipse.attr-outer,
-.ek-app .attr.composite > ellipse.attr-outer{fill:none; stroke:var(--attr-stroke); stroke-width:1.4}
-.ek-app .attr.multi.key > ellipse.attr-outer,
-.ek-app .attr.composite.key > ellipse.attr-outer{stroke:var(--warn)}
+/* többértékű attribútum: dupla ellipszis (az összetett attribútum egyszerű) */
+.ek-app .attr.multi > ellipse.attr-outer{fill:none; stroke:var(--attr-stroke); stroke-width:1.4}
+.ek-app .attr.multi.key > ellipse.attr-outer{stroke:var(--warn)}
 /* származtatott attribútum: szaggatott ellipszis */
 .ek-app .attr.derived > ellipse:not(.hit){stroke-dasharray:5 4}
 /* összetett attribútum alattribútumai: ugyanolyan ellipszis, mint az attribútum */

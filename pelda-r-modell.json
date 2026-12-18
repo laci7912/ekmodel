@@ -5,7 +5,7 @@
     {
       "id": "r1", "name": "Személy", "x": 70, "y": 90,
       "fields": [
-        { "id": "r2", "name": "id", "type": "INT(4)", "pk": true, "fk": false },
+        { "id": "r2", "name": "id", "type": "INT", "pk": true, "fk": false },
         { "id": "r3", "name": "név", "type": "VARCHAR(100)", "pk": false, "fk": false },
         { "id": "r4", "name": "cím", "type": "VARCHAR(150)", "pk": false, "fk": false },
         { "id": "r5", "name": "telefon", "type": "VARCHAR(30)", "pk": false, "fk": false }
@@ -14,15 +14,15 @@
     {
       "id": "r6", "name": "Hallgató", "x": 70, "y": 390,
       "fields": [
-        { "id": "r7", "name": "szemely_id", "type": "INT(4)", "pk": true, "fk": true, "ref": "r1", "refField": "r2" },
+        { "id": "r7", "name": "szemely_id", "type": "INT", "pk": true, "fk": true, "ref": "r1", "refField": "r2" },
         { "id": "r8", "name": "szak", "type": "VARCHAR(80)", "pk": false, "fk": false },
-        { "id": "r9", "name": "évfolyam", "type": "INT(4)", "pk": false, "fk": false }
+        { "id": "r9", "name": "évfolyam", "type": "INT", "pk": false, "fk": false }
       ]
     },
     {
       "id": "r10", "name": "Oktató", "x": 600, "y": 90,
       "fields": [
-        { "id": "r11", "name": "szemely_id", "type": "INT(4)", "pk": true, "fk": true, "ref": "r1", "refField": "r2" },
+        { "id": "r11", "name": "szemely_id", "type": "INT", "pk": true, "fk": true, "ref": "r1", "refField": "r2" },
         { "id": "r12", "name": "tanszék", "type": "VARCHAR(100)", "pk": false, "fk": false },
         { "id": "r13", "name": "beosztás", "type": "VARCHAR(60)", "pk": false, "fk": false }
       ]
@@ -30,11 +30,11 @@
     {
       "id": "r14", "name": "Kurzus", "x": 600, "y": 390,
       "fields": [
-        { "id": "r15", "name": "id", "type": "INT(4)", "pk": true, "fk": false },
-        { "id": "r16", "name": "oktato_id", "type": "INT(4)", "pk": false, "fk": true, "ref": "r10", "refField": "r11" },
+        { "id": "r15", "name": "id", "type": "INT", "pk": true, "fk": false },
+        { "id": "r16", "name": "oktato_id", "type": "INT", "pk": false, "fk": true, "ref": "r10", "refField": "r11" },
         { "id": "r17", "name": "cím", "type": "VARCHAR(120)", "pk": false, "fk": false },
-        { "id": "r18", "name": "kredit", "type": "INT(4)", "pk": false, "fk": false },
-        { "id": "r22", "name": "leírás", "type": "TEXT(1000)", "pk": false, "fk": false }
+        { "id": "r18", "name": "kredit", "type": "INT", "pk": false, "fk": false },
+        { "id": "r22", "name": "leírás", "type": "TEXT", "pk": false, "fk": false }
       ]
     }
   ],

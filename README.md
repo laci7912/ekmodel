@@ -38,9 +38,9 @@ nincs más teendő.
 
 ## Vezérlés
 
-- **dupla kattintás** üres vászonra → új entitás (nem kerül meglévő elemre;
+- **dupla kattintás** üres vászonra → új egyed (nem kerül meglévő elemre;
   ha kell, a nézet kicsinyít, hogy kiférjen)
-- **dupla kattintás** entitásra / attribútumra / alattribútumra → átnevezés
+- **dupla kattintás** egyedre / attribútumra / alattribútumra → átnevezés
 - **+ Alattribútum** (a fejlécben vagy az attribútum oldalsávján): a kijelölt
   attribútumot **összetetté** alakítja, és első alkalommal **két
   alattribútumot** hoz létre (`alattribútum1`, `alattribútum2`); minden további
@@ -100,8 +100,8 @@ egyik modellt sem módosítja.
 ### Táblák és mezők
 
 - **+ Tábla** gomb (vagy dupla kattintás a vászonra): egyetlen kattintásra
-  létrejön egy tábla **négy mezővel** (`id` INT(4) – PK, `név` VARCHAR(100),
-  `dátum` DATE, `leírás` TEXT(1000)). A név azonnal átírható; Enterrel vagy
+  létrejön egy tábla **négy mezővel** (`id` INT – PK, `név` VARCHAR(100),
+  `dátum` DATE, `leírás` TEXT). A név azonnal átírható; Enterrel vagy
   kattintással jóváhagyod.
 - Az új tábla nem kerül meglévő tábla fölé: a kért pont körül a legközelebbi
   szabad helyre kerül; ha kell, a nézet kicsinyít, hogy kiférjen.
@@ -113,8 +113,11 @@ egyik modellt sem módosítja.
 - Mező kijelölése után az oldalsávon: **mezőnév**, **típus** (SQL típusok
   listájával, de bármi beírható), **Elsődleges kulcs (PK)**, **Idegen kulcs
   (FK)** és FK esetén a **hivatkozott tábla** és a **hivatkozott mező**.
-  A típusnál a méretet is meg kell adni a `VARCHAR` mintájára: `INT(4)`,
-  `TEXT(1000)` (a listában is méretezett alakok szerepelnek). Az FK
+  A típuslista szabványos SQL-típusokat tartalmaz: az `INT` és a `TEXT`
+  méret nélkül áll, a hosszkorlátozott szöveges típusoknál (pl. `VARCHAR(100)`,
+  `CHAR(1)`) a zárójeles méret is szerepel. A korábbi mentésekben szereplő
+  méretes `INT(4)` / `INT(11)` és `TEXT(500)` / `TEXT(1000)` típusok
+  betöltéskor `INT`, illetve `TEXT` alakúra alakulnak. Az FK
   **hivatkozott táblájának és mezőjének** kiválasztásakor a kapcsolat vonala
   automatikusan megrajzolódik (lásd lentebb).
 - A vásznon a tábla fejlécében a neve, a soraiban a mező neve és jobbra a
@@ -179,7 +182,7 @@ egyik modellt sem módosítja.
 - Kijelölés nélkül az oldalsávon **Példa** (4 táblás minta: `Személy`,
   `Hallgató`, `Oktató`, `Kurzus`; a `Személy.id` PK-ra két kapcsolat is mutat,
   a `Hallgató` és az `Oktató` 1 : 1-ben, a `Kurzus` 1 : ∞-ben; a mezők
-  típusai mérettel szerepelnek: `INT(4)`, `VARCHAR(100)`, `TEXT(1000)`) és
+  típusai szabványosak: `INT`, `VARCHAR(100)`, `TEXT`) és
   **Üres vászon** gomb érhető el.
 
 ### R-modell adatformátum
@@ -191,12 +194,12 @@ egyik modellt sem módosítja.
   "tables": [
     { "id": "r1", "name": "Hallgató", "x": 80, "y": 170,
       "fields": [
-        { "id": "r11", "name": "id", "type": "INT(4)", "pk": true, "fk": false },
+        { "id": "r11", "name": "id", "type": "INT", "pk": true, "fk": false },
         { "id": "r12", "name": "név", "type": "VARCHAR(100)", "pk": false, "fk": false }
       ] },
     { "id": "r2", "name": "Felvétel", "x": 540, "y": 280,
       "fields": [
-        { "id": "r21", "name": "hallgato_id", "type": "INT(4)", "pk": true, "fk": true,
+        { "id": "r21", "name": "hallgato_id", "type": "INT", "pk": true, "fk": true,
           "ref": "r1", "refField": "r11" }
       ] }
   ],
@@ -225,12 +228,12 @@ egyik modellt sem módosítja.
 | Jelölés | Megnevezés | Jelentés | Hol állítod |
 |---|---|---|---|
 | Téglalap | Egyed | önállóan nyilvántartott dolog | alapértelmezés |
-| Dupla téglalap | Gyenge egyed | más egyedtől függő egyed | entitás → *Gyenge egyed* |
+| Dupla téglalap | Gyenge egyed | más egyedtől függő egyed | egyed → *Gyenge egyed* |
 | Ellipszis | Egyszerű attribútum | egy egyed tulajdonsága | attribútum → *Fajta: Egyszerű* |
 | Dupla ellipszis | Többértékű attribútum | több érték tartozhat hozzá | attribútum → *Fajta: Többértékű* |
 | Szaggatott ellipszis | Származtatott attribútum | más adatokból számítható | attribútum → *Fajta: Származtatott* |
-| Dupla ellipszis + alattribútumok | Összetett attribútum | részekre bontható, alattribútumokból áll | attribútum → *Fajta: Összetett* vagy *+ Alattribútum* |
-| Aláhúzott | Kulcsattribútum | egyedpéldány azonosítására szolgál | attribútum → *Elsődleges kulcs* |
+| Ellipszis + alattribútumok | Összetett attribútum | részekre bontható, alattribútumokból áll | attribútum → *Fajta: Összetett* vagy *+ Alattribútum* |
+| Aláhúzott (gyenge egyednél szaggatott) | Kulcsattribútum | egyedpéldány azonosítására szolgál; gyenge egyednél részleges kulcs | attribútum → *Elsődleges kulcs* |
 | Rombusz | Kapcsolat | egyedek közötti kapcsolat | alapértelmezés |
 | Dupla rombusz | Azonosító kapcsolat | gyenge egyed azonosításában részt vesz | kapcsolat → *Azonosító kapcsolat* |
 | Egy vonal | Részleges részvétel | a részvétel nem kötelező | kapcsolat → *Részvétel: Részleges* |
@@ -244,9 +247,9 @@ egyik modellt sem módosítja.
   részt kell vennie a kapcsolatban. Dupla vonal.").
 - A **jelmagyarázat** az oldalsávon, a vásznon használt mini-SVG ikonokkal.
 - A kapcsolat **neve a gyémánt belsejében**, középre igazítva jelenik meg (mint
-  az entitás neve a téglalapban); hosszú név esetén a betűméret csökken, végső
+  az egyed neve a téglalapban); hosszú név esetén a betűméret csökken, végső
   esetben „…”-ra rövidül, hogy elférjen. A **nyilak a csatlakozó vonal végén** vannak,
-  ott ahol az entitás dobozához érnek. A nyilakat a kijelölt kapcsolat
+  ott ahol az egyed dobozához érnek. A nyilakat a kijelölt kapcsolat
   oldalsávján lehet beállítani: `Nincs nyíl` / `Egyirányú` /
   `Mindkét irányba`. **Automatikus nyíl nincs** – a számosság (pl. 1:N vagy
   N:M) önmagában nem tesz fel nyilat, azt mindig a felhasználó állítja.
@@ -259,32 +262,36 @@ egyik modellt sem módosítja.
   minden ágnak saját vonala, számossága és részvétel-jelölése van. A típus
   felirat pl. `1:N:M`. Háromágú kapcsolatnál nincs kitüntetett irány, ezért
   ott nincs nyíl (a nyíl választó sem jelenik meg).
-- **Attribútumok körben**: az entitás attribútumai nem egy pontból indulnak, hanem
+- **Attribútumok körben**: az egyed attribútumai nem egy pontból indulnak, hanem
   a téglalap körül, különböző oldalakon helyezkednek el – így sok attribútum is
   elfér. A vonal mindig a doboz szélétől indul, és az ellipszis szélénél ér véget.
 - **Összetett attribútum**: a kijelölt attribútumot a fejléc vagy az oldalsáv
   *+ Alattribútum* gombja alakítja összetetté. Első alkalommal két
   alattribútum jön létre, utána minden kattintás eggyel bővíti a listát (pl.
   `cím` → `irányítószám`, `város`, `kerület`, `utca`, `házszám`). Az összetett
-  attribútum **dupla ellipszist** (kettős kört) kap, az alattribútumok pedig
-  ugyanolyan megjelenésűek, mint a többi attribútum. A szülő attribútum külső
-  oldalán, legyezőszerűen helyezkednek el összekötő vonalakkal; az elrendezés
-  kerüli a többi attribútumot, alattribútumot, entitásdobozt, kapcsolatvonalat
-  és összekötő vonalat. A kezdő minta `cím` attribútuma 5 alattribútummal
-  szemlélteti ezt.
-- **Új entitás** (`+ Entitás` gomb vagy dupla kattintás a vászonra): a kért pont
+  attribútum **egyszerű ellipszist** kap (mint a többi attribútum), az
+  alattribútumok pedig ugyanolyan megjelenésűek, mint a többi attribútum. A szülő
+  attribútum külső oldalán, legyezőszerűen helyezkednek el összekötő vonalakkal;
+  az elrendezés kerüli a többi attribútumot, alattribútumot, egyeddobozt,
+  kapcsolatvonalat és összekötő vonalat. A kezdő minta `cím` attribútuma 5
+  alattribútummal szemlélteti ezt.
+- **Gyenge egyed részleges kulcsa**: a gyenge egyed kulcsattribútumai
+  (diszkriminátorai) csak a szülő kulcsával együtt azonosítanak, ezért a
+  **szaggatott aláhúzás** jelöli őket; a többi egyed kulcsattribútuma folytonos
+  aláhúzást kap.
+- **Új egyed** (`+ Egyed` gomb vagy dupla kattintás a vászonra): a kért pont
   körül, a látható vásznon belül keres szabad helyet, és nem kerül rá meglévő
-  entitásra, attribútumra, gyémántra vagy kapcsolatvonalra. Ha a látható
+  egyedre, attribútumra, gyémántra vagy kapcsolatvonalra. Ha a látható
   vásznon nincs elég hely, a legközelebbi szabad pontra teszi, és kicsinyíti a
-  nézetet (illeszti az ábrát), hogy az új entitás is látható legyen.
+  nézetet (illeszti az ábrát), hogy az új egyed is látható legyen.
 - **Automatikus elrendezés** (`arrange()` metódus): az ábra arányos rendezése. Több elrendezés-
   jelöltet (erő-alapú, körre helyezett, csillag) készít, mindegyiket átfedés-
   mentesíti, majd a legkevesebb vonalmetszésűt tartja meg. Utána pozíciócserékkel
   és kis elmozdításokkal tovább csökkenti a metszéseket. A mérőszám a tényleges
-  geometrián dolgozik: entitásdobozok, körbe rendezett attribútumok, gyémántok és
+  geometrián dolgozik: egyeddobozok, körbe rendezett attribútumok, gyémántok és
   a valódi vonalszakaszok. Az eredmény: sem doboz–doboz, sem gyémánt–gyémánt,
   sem gyémánt–doboz átfedés, és a vonalak sem metszik egymást.
-- **Párhuzamos kapcsolatok**: ha két entitás között több kapcsolat is van, a
+- **Párhuzamos kapcsolatok**: ha két egyed között több kapcsolat is van, a
   gyémántok a vonal mentén, egymás mellett helyezkednek el – nem csúsznak
   egymásra, és a vonalak sem keresztezik egymást.
 
@@ -345,13 +352,14 @@ Wordbe / feladatlapba beillesztve azonnal használható:
   (`{ "id": "...", "name": "..." }`); hiányzó vagy üres lista esetén a
   program betöltéskor két alattribútumot hoz létre, nem összetett
   attribútumnál a felesleges `subs` törlődik
-- `key`: `true` = kulcsattribútum (aláhúzott)
+- `key`: `true` = kulcsattribútum (aláhúzott; gyenge egyednél részleges kulcs,
+  szaggatott aláhúzás)
 - `aCard` / `bCard` / `cCard`: `1`, `N` vagy `M`
 - `aPart` / `bPart` / `cPart`: `partial` (egy vonal) vagy `total` (dupla vonal)
 - `c`: csak háromágú kapcsolatnál van (a harmadik egyed azonosítója)
 - `identifying`: `true` = azonosító kapcsolat (dupla rombusz)
 - `arrow`: `"none"` = nincs nyíl (alapértelmezés), `"to"` = egyirányú nyíl a
-  második (B) entitás felé (az irány az „Irány megfordítása” gombbal cserélhető),
+  második (B) egyed felé (az irány az „Irány megfordítása” gombbal cserélhető),
   `"both"` = nyíl mindkét irányba. Régi fájlok
   `true` / `false` értékei betöltéskor `"to"` / `"none"` értékre alakulnak.
   Háromágú kapcsolatnál mindig `"none"`.
@@ -379,7 +387,7 @@ ed.svgExport();        // világos SVG forrás szövegként (string)
 ed.downloadSVG();      // világos SVG letöltése
 ed.downloadPNG();      // világos PNG letöltése (2×)
 ed.fit();              // kép a vászonra igazítása
-ed.addEntity(x, y);    // új entitás világkoordinátán
+ed.addEntity(x, y);    // új egyed világkoordinátán
 ed.addThird(id);       // harmadik egyed a kijelölt kapcsolathoz
 ed.setMode("link");    // kapcsolatrajzoló mód
 ed.arrange();          // arányos, átfedés- és metszésmentes elrendezés + illesztés
@@ -423,5 +431,5 @@ ed.touch = function () {
 - R-vászon: SQL DDL generálás a táblákból és a kapcsolatokból, többféle
   számosság (1:1, N:M) feloldó táblával
 - Export: Mermaid `erDiagram`, SQL DDL, draw.io XML
-- ISA (általánosítás), asszociatív entitás
+- ISA (általánosítás), asszociatív egyed
 - Kapcsolat-útvonalvezetés nyilakkal, kézi attribútum-pozíció
